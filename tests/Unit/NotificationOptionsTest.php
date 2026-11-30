@@ -108,7 +108,13 @@ it('preserves Android action hints and choice-only input on the wire', function 
         'Reply',
         icon: 'ic_reply',
         input: new ButtonInput(choices: ['Yes', 'No'], allowFreeFormInput: false, editChoicesBeforeSending: 'disabled'),
-        android: new AndroidButtonOptions(semanticAction: 'reply', allowGeneratedReplies: false, contextual: true),
+        android: new AndroidButtonOptions(
+            semanticAction: 'reply',
+            allowGeneratedReplies: false,
+            contextual: true,
+            emphasisHint: 'primary',
+            styleHint: 'icon_and_text',
+        ),
     );
 
     expect($button->toArray())->toBe([
@@ -116,7 +122,13 @@ it('preserves Android action hints and choice-only input on the wire', function 
         'text' => 'Reply',
         'icon' => 'ic_reply',
         'input' => ['choices' => ['Yes', 'No'], 'allow_free_form_input' => false, 'edit_choices_before_sending' => 'disabled'],
-        'android' => ['semantic_action' => 'reply', 'allow_generated_replies' => false, 'contextual' => true],
+        'android' => [
+            'semantic_action' => 'reply',
+            'allow_generated_replies' => false,
+            'contextual' => true,
+            'emphasis_hint' => 'primary',
+            'style_hint' => 'icon_and_text',
+        ],
     ]);
 });
 

@@ -2,6 +2,10 @@
 
 ## [Unreleased](https://github.com/Pushctl/Pushctl-Laravel-SDK/compare/v0.2.0...master)
 
+- Add typed Android and iOS notification options, action buttons, and inline reply configuration.
+- Add localization, platform targeting, and background-data options to the message builder.
+- Accept native FCM messages and APNs headers and bodies alongside the existing platform overrides.
+
 ## [v0.2.0](https://github.com/Pushctl/Pushctl-Laravel-SDK/releases/tag/v0.2.0) - 2026-08-14
 
 - Add a Laravel notification channel for sending visible and data-only Pushctl notifications.

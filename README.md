@@ -99,6 +99,43 @@ app(Pushctl::class)->send(
 );
 ```
 
+### Platform options and buttons
+
+Use `androidOptions` and `iosOptions` for settings that apply to a specific platform. The same message builder works in `toPushctl` and with the direct client.
+
+```php
+use Pushctl\PushctlLaravel\Messages\AndroidOptions;
+use Pushctl\PushctlLaravel\Messages\IosAlert;
+use Pushctl\PushctlLaravel\Messages\IosOptions;
+use Pushctl\PushctlLaravel\Messages\NotificationButton;
+use Pushctl\PushctlLaravel\Messages\NotificationPlatform;
+use Pushctl\PushctlLaravel\Messages\PushctlMessage;
+
+$message = PushctlMessage::create('Order ready', 'Your order is ready for collection.')
+    ->actionUrl('myapp://orders/8392')
+    ->localization(title: ['en' => 'Order ready', 'nl' => 'Bestelling klaar'], defaultLocale: 'en')
+    ->androidOptions(new AndroidOptions(channelId: 'orders', tag: 'order-8392'))
+    ->iosOptions(new IosOptions(
+        alert: new IosAlert(subtitle: 'Collect at the front desk'),
+        category: 'ORDER_READY',
+        threadId: 'order-8392',
+    ))
+    ->buttons(new NotificationButton('view_order', 'View order', url: 'myapp://orders/8392'));
+```
+
+- Android options cover app resources and localization, notification channels, replacement, visibility, groups, sounds, vibration, lights, styles, and progress. The receiving app controls native features that depend on local resources and settings.
+- iOS options cover the APNs alert, badge, sound, category, thread, interruption level, relevance score, Focus filter, and attachments. Use `IosCriticalSound` when the receiving app supports Critical Alerts. A badge of `0` clears the badge.
+- `buttons` applies the same button definitions to both platforms. Set `buttons` on `AndroidOptions` or `IosOptions` to override that list for one platform. The receiving app handles the action ID. Set `input` to a `ButtonInput` for inline replies and use `behavior: 'background'` for native background actions. iOS action categories and rich media require the corresponding receiving SDK setup.
+- Use `platforms(NotificationPlatform::Ios)` or `platforms(NotificationPlatform::Android)` to restrict a send. Use `background()` for data updates intended for a receiving app with background handling configured.
+
+Use `fcm` for FCM HTTP v1 message fields and `apns` for a native APNs body and headers. Fields such as FCM notification delegation apply only when FCM handles presentation. The existing `android` and `ios` methods still use the original platform override format.
+
+```php
+$message = PushctlMessage::create()
+    ->platforms(NotificationPlatform::Ios)
+    ->apns(headers: ['apns-priority' => 5], payload: ['aps' => ['badge' => 0]]);
+```
+
 ## Changelog
 
 Please see [CHANGELOG](CHANGELOG.md) for more information on what has changed recently.

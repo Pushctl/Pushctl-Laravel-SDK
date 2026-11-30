@@ -11,7 +11,7 @@ final class PushctlMessage
     /** @var array<string, mixed> */
     private array $data = [];
 
-    /** @var array<string, mixed> */
+    /** @var array{platform_overrides?: array{ios?: array<string, mixed>, android?: array<string, mixed>}, ...<string, mixed>} */
     private array $options = [];
 
     public ?string $idempotencyKey = null;
@@ -118,6 +118,72 @@ final class PushctlMessage
         return $this->option('ios_category', $category);
     }
 
+    public function androidOptions(AndroidOptions $options): self
+    {
+        return $this->option('android', $options->toArray());
+    }
+
+    public function iosOptions(IosOptions $options): self
+    {
+        return $this->option('ios', $options->toArray());
+    }
+
+    public function buttons(NotificationButton ...$buttons): self
+    {
+        return $this->option('buttons', array_map(
+            static fn (NotificationButton $button): array => $button->toArray(),
+            array_values($buttons),
+        ));
+    }
+
+    public function background(bool $enabled = true): self
+    {
+        return $this->option('background', $enabled);
+    }
+
+    public function platforms(NotificationPlatform ...$platforms): self
+    {
+        if ($platforms === []) {
+            throw new InvalidArgumentException('At least one Pushctl platform is required.');
+        }
+
+        return $this->option('platforms', array_values(array_unique(array_map(
+            static fn (NotificationPlatform $platform): string => $platform->value,
+            $platforms,
+        ))));
+    }
+
+    /**
+     * @param  array<string, string>  $title
+     * @param  array<string, string>  $body
+     */
+    public function localization(array $title = [], array $body = [], ?string $defaultLocale = null): self
+    {
+        return $this->option('localization', [
+            ...($title === [] ? [] : ['title' => $title]),
+            ...($body === [] ? [] : ['body' => $body]),
+            ...($defaultLocale === null ? [] : ['default_locale' => $defaultLocale]),
+        ]);
+    }
+
+    /** @param array<string, mixed> $message */
+    public function fcm(array $message): self
+    {
+        return $this->option('fcm', $message);
+    }
+
+    /**
+     * @param  array<string, string|int>  $headers
+     * @param  array<string, mixed>  $payload
+     */
+    public function apns(array $headers = [], array $payload = []): self
+    {
+        return $this->option('apns', [
+            ...($headers === [] ? [] : ['headers' => $headers]),
+            ...($payload === [] ? [] : ['payload' => $payload]),
+        ]);
+    }
+
     /** @param array<string, mixed> $overrides */
     public function ios(array $overrides): self
     {
@@ -165,6 +231,7 @@ final class PushctlMessage
         ];
     }
 
+    /** @param 'ttl'|'priority'|'collapse_id'|'sound'|'badge'|'android_channel_id'|'ios_category'|'android'|'ios'|'buttons'|'background'|'platforms'|'localization'|'fcm'|'apns' $key */
     private function option(string $key, mixed $value): self
     {
         $this->options[$key] = $value;

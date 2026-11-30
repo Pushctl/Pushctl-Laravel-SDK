@@ -29,6 +29,10 @@ Use this skill when a Laravel application needs to integrate the Pushctl Laravel
 - return a `Pushctl\PushctlLaravel\Messages\PushctlMessage` from `toPushctl`
 - expose the external user ID from `routeNotificationForPushctl` on the notifiable
 - use `Pushctl\PushctlLaravel\Pushctl::send` only when sending outside Laravel's notification system
+- apply `androidOptions(new AndroidOptions(...))` or `iosOptions(new IosOptions(...))` for platform-specific notification settings
+- use `buttons(new NotificationButton(...))` to add a button with an action ID the receiving app handles
+- use `platforms(NotificationPlatform::Ios)` or `platforms(NotificationPlatform::Android)` for a single-platform send
+- use `background()` for data updates when the receiving app has background handling configured
 
 ## Rules, References, and Templates
 
@@ -49,9 +53,13 @@ public function toPushctl(object $notifiable): PushctlMessage
     return PushctlMessage::create('Order ready', 'Your order is ready.')
         ->actionUrl("myapp://orders/{$this->orderId}")
         ->with('order_id', $this->orderId)
-        ->priority('high');
+        ->priority('high')
+        ->androidOptions(new AndroidOptions(channelId: 'orders'))
+        ->iosOptions(new IosOptions(category: 'ORDER_READY', threadId: 'orders'));
 }
 ```
+
+The message builder and option classes are in `Pushctl\PushctlLaravel\Messages`.
 
 ## Anti-patterns
 

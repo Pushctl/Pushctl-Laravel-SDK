@@ -118,6 +118,37 @@ it('uses the direct APNs endpoint with a registered target or broadcast channel'
     'broadcast channel' => [fn (string $target): ApnsTarget => ApnsTarget::channel($target), 'channel_id'],
 ]);
 
+it('sends an ordinary native APNs payload directly to an iOS installation', function () {
+    config()->set('pushctl.url', 'https://pushctl.example');
+    config()->set('pushctl.token', 'secret-token');
+    $endpoint = 'https://pushctl.example/api/v1/provider-notifications/apns';
+
+    Http::preventStrayRequests();
+    Http::fake([$endpoint => Http::response(['data' => ['request_id' => 'apple-request-id']])]);
+
+    $payload = [
+        'aps' => [
+            'alert' => ['title' => 'Order ready', 'subtitle' => 'Pickup', 'body' => 'Show your order number at the counter.'],
+            'category' => 'ORDER_READY',
+            'badge' => 0,
+        ],
+        'order_id' => '123',
+        'metadata' => (object) [],
+        'items' => [],
+    ];
+    $response = app(Pushctl::class)->sendApns(ApnsTarget::installation('iphone-installation'), $payload);
+
+    expect($response->json('data.request_id'))->toBe('apple-request-id');
+
+    Http::assertSent(fn (Request $request): bool => $request->method() === 'POST'
+        && $request->url() === $endpoint
+        && $request->hasHeader('Authorization', 'Bearer secret-token')
+        && $request->body() === json_encode([
+            'recipients' => ['installation_id' => 'iphone-installation'],
+            'apns' => ['headers' => (object) [], 'payload' => $payload],
+        ], JSON_THROW_ON_ERROR));
+});
+
 it('creates an APNs channel using the selected storage policy', function () {
     config()->set('pushctl.url', 'https://pushctl.example');
     config()->set('pushctl.token', 'secret-token');

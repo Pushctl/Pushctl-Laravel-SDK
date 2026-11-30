@@ -166,7 +166,28 @@ $response = app(Pushctl::class)->sendFcm(
 
 Manage topic membership for an active Android or Firebase-enabled iOS installation with its Pushctl installation ID and a server token with `notifications:send`. Use `subscribeToFcmTopic` to create a subscription and `unsubscribeFromFcmTopic` to remove it. Use `getFcmTopicSubscription` for one membership and `listFcmTopicSubscriptions` for a page. Pass the returned `data.next_page_token` as `pageToken` for the next page. To ensure a subscription exists when retrying, use `updateFcmTopicSubscription($installationId, $topic, allowMissing: true)`. The Firebase service account needs permissions for the matching [FCM topic subscription operation](https://firebase.google.com/docs/reference/fcm/fcmtopics/rest/v1/projects.registrations.topicSubscriptions).
 
-Use `sendApns` with `ApnsTarget::registered()` for a target registered with Pushctl or `ApnsTarget::channel()` for a Live Activity broadcast channel. The registered target ID comes from Pushctl, and the channel ID comes from APNs. Use the APNs payload and headers for the selected target type.
+Use `sendApns` with `ApnsTarget::installation()` to send a native APNs alert or background update to a registered iOS installation. Supply the Pushctl installation ID. Pushctl uses the installation's APNs token and the application's configured APNs environment.
+
+```php
+use Pushctl\PushctlLaravel\Messages\ApnsTarget;
+use Pushctl\PushctlLaravel\Pushctl;
+
+$response = app(Pushctl::class)->sendApns(
+    ApnsTarget::installation($iosInstallationId),
+    payload: [
+        'aps' => [
+            'alert' => ['title' => 'Order ready', 'body' => 'Show your order number at the counter.'],
+            'category' => 'ORDER_READY',
+        ],
+        'order_id' => '123',
+    ],
+    headers: ['apns-priority' => 10],
+);
+```
+
+If the receiving app registers a matching `UNNotificationCategory`, the optional `aps.category` displays the actions for that category. [Apple remote notification payload](https://developer.apple.com/documentation/usernotifications/generating-a-remote-notification)
+
+For specialized Apple pushes, use `ApnsTarget::registered()` with a Pushctl target ID or `ApnsTarget::channel()` with an APNs Live Activity broadcast channel ID. Use the APNs payload and headers for the selected target type.
 
 ```php
 use Pushctl\PushctlLaravel\Messages\ApnsTarget;

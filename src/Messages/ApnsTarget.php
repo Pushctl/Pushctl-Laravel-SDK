@@ -8,7 +8,7 @@ use InvalidArgumentException;
 
 final readonly class ApnsTarget
 {
-    /** @param 'target_id'|'channel_id' $field */
+    /** @param 'target_id'|'channel_id'|'installation_id' $field */
     private function __construct(
         private string $field,
         private string $value,
@@ -29,7 +29,12 @@ final readonly class ApnsTarget
         return new self('channel_id', $channelId);
     }
 
-    /** @return non-empty-array<'target_id'|'channel_id'|'apns_environment', string> */
+    public static function installation(string $installationId): self
+    {
+        return new self('installation_id', $installationId);
+    }
+
+    /** @return non-empty-array<'target_id'|'channel_id'|'installation_id'|'apns_environment', string> */
     public function toArray(): array
     {
         return [

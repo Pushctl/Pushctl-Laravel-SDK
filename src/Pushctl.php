@@ -14,6 +14,7 @@ use Pushctl\PushctlLaravel\Messages\ApnsTarget;
 use Pushctl\PushctlLaravel\Messages\ApnsTargetType;
 use Pushctl\PushctlLaravel\Messages\FcmTarget;
 use Pushctl\PushctlLaravel\Messages\LiveActivity;
+use Pushctl\PushctlLaravel\Messages\NotificationPlatform;
 use Pushctl\PushctlLaravel\Messages\NowPlayingSession;
 use Pushctl\PushctlLaravel\Messages\PushctlMessage;
 
@@ -42,12 +43,13 @@ final readonly class Pushctl
     }
 
     /** @param array<string, mixed> $message */
-    public function sendFcm(FcmTarget $target, array $message, bool $validateOnly = false): Response
+    public function sendFcm(FcmTarget $target, array $message, bool $validateOnly = false, ?NotificationPlatform $fcmPlatform = null): Response
     {
         return $this->request()->post('/api/v1/provider-notifications/fcm', [
             'recipients' => $target->toArray(),
             'fcm' => $message,
             ...($validateOnly ? ['validate_only' => true] : []),
+            ...($fcmPlatform === null ? [] : ['fcm_platform' => $fcmPlatform->value]),
         ])->throw();
     }
 

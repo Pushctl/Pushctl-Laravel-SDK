@@ -11,6 +11,7 @@ use Pushctl\PushctlLaravel\Messages\ApnsTarget;
 use Pushctl\PushctlLaravel\Messages\ApnsTargetType;
 use Pushctl\PushctlLaravel\Messages\FcmTarget;
 use Pushctl\PushctlLaravel\Messages\IosOptions;
+use Pushctl\PushctlLaravel\Messages\IosTransport;
 use Pushctl\PushctlLaravel\Messages\LiveActivity;
 use Pushctl\PushctlLaravel\Messages\NotificationPlatform;
 use Pushctl\PushctlLaravel\Messages\NowPlayingSession;
@@ -41,14 +42,21 @@ it('sends an iOS-only badge reset with no shared alert', function () {
         && $request['options'] === ['platforms' => ['ios'], 'ios' => ['aps' => ['badge' => 0]]]);
 });
 
-it('uses the direct FCM endpoint with one target and optional dry-run validation', function (Closure $makeTarget, string $selector, bool $validateOnly) {
+it('uses the direct FCM endpoint with one target and optional dry-run validation', function (Closure $makeTarget, string $selector, bool $validateOnly, bool $ios = false) {
     config()->set('pushctl.url', 'https://pushctl.example');
     config()->set('pushctl.token', 'secret-token');
 
     Http::fake(['pushctl.example/*' => Http::response(['data' => ['name' => 'projects/example/messages/test']])]);
 
-    $message = ['data' => ['order_id' => '123'], 'android' => ['direct_boot_ok' => false]];
-    $response = app(Pushctl::class)->sendFcm($makeTarget('orders'), $message, validateOnly: $validateOnly);
+    $message = $ios
+        ? ['apns' => ['payload' => ['aps' => ['badge' => 0]]]]
+        : ['data' => ['order_id' => '123'], 'android' => ['direct_boot_ok' => false]];
+    $response = app(Pushctl::class)->sendFcm(
+        $makeTarget('orders'),
+        $message,
+        validateOnly: $validateOnly,
+        fcmPlatform: $ios ? NotificationPlatform::Ios : null,
+    );
 
     expect($response->successful())->toBeTrue();
 
@@ -58,12 +66,35 @@ it('uses the direct FCM endpoint with one target and optional dry-run validation
             'recipients' => [$selector => 'orders'],
             'fcm' => $message,
             ...($validateOnly ? ['validate_only' => true] : []),
+            ...($ios ? ['fcm_platform' => 'ios'] : []),
         ]);
 })->with([
     'topic' => [fn (string $target): FcmTarget => FcmTarget::topic($target), 'fcm_topic', true],
+    'iOS Firebase topic' => [fn (string $target): FcmTarget => FcmTarget::topic($target), 'fcm_topic', true, true],
     'condition' => [fn (string $target): FcmTarget => FcmTarget::condition($target), 'fcm_condition', false],
     'installation' => [fn (string $target): FcmTarget => FcmTarget::installation($target), 'installation_id', false],
 ]);
+
+it('sends iOS notifications through Firebase with Apple options', function () {
+    config()->set('pushctl.url', 'https://pushctl.example');
+    config()->set('pushctl.token', 'secret-token');
+
+    Http::fake(['pushctl.example/*' => Http::response(['data' => ['id' => 'notification-1']], 202)]);
+
+    $fcm = ['apns' => ['fcm_options' => ['analytics_label' => 'ios_orders']]];
+    $message = PushctlMessage::create('Order ready')
+        ->platforms(NotificationPlatform::Ios)
+        ->iosTransport(IosTransport::Fcm)
+        ->fcm($fcm);
+
+    expect(app(Pushctl::class)->send($message, 'user-1')->accepted())->toBeTrue();
+
+    Http::assertSent(fn (Request $request): bool => $request->data()['options'] === [
+        'platforms' => ['ios'],
+        'ios_transport' => 'fcm',
+        'fcm' => $fcm,
+    ]);
+});
 
 it('uses the direct APNs endpoint with a registered target or broadcast channel', function (Closure $makeTarget, string $selector) {
     config()->set('pushctl.url', 'https://pushctl.example');

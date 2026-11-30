@@ -11,12 +11,13 @@ use Pushctl\PushctlLaravel\Messages\ApnsTarget;
 use Pushctl\PushctlLaravel\Messages\ApnsTargetType;
 use Pushctl\PushctlLaravel\Messages\FcmTarget;
 use Pushctl\PushctlLaravel\Messages\LiveActivity;
+use Pushctl\PushctlLaravel\Messages\NotificationPlatform;
 use Pushctl\PushctlLaravel\Messages\NowPlayingSession;
 use Pushctl\PushctlLaravel\Messages\PushctlMessage;
 
 /**
  * @method static Response send(PushctlMessage $message, string|array<mixed> $recipients)
- * @method static Response sendFcm(FcmTarget $target, array<string, mixed> $message, bool $validateOnly = false)
+ * @method static Response sendFcm(FcmTarget $target, array<string, mixed> $message, bool $validateOnly = false, ?NotificationPlatform $fcmPlatform = null)
  * @method static Response listFcmTopicSubscriptions(string $installationId, ?int $pageSize = null, ?string $pageToken = null)
  * @method static Response getFcmTopicSubscription(string $installationId, string $topic)
  * @method static Response subscribeToFcmTopic(string $installationId, string $topic)

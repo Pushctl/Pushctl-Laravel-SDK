@@ -128,6 +128,11 @@ final class PushctlMessage
         return $this->option('ios', $options->toArray());
     }
 
+    public function iosTransport(IosTransport $transport): self
+    {
+        return $this->option('ios_transport', $transport->value);
+    }
+
     public function buttons(NotificationButton ...$buttons): self
     {
         return $this->option('buttons', array_map(
@@ -231,7 +236,7 @@ final class PushctlMessage
         ];
     }
 
-    /** @param 'ttl'|'priority'|'collapse_id'|'sound'|'badge'|'android_channel_id'|'ios_category'|'android'|'ios'|'buttons'|'background'|'platforms'|'localization'|'fcm'|'apns' $key */
+    /** @param 'ttl'|'priority'|'collapse_id'|'sound'|'badge'|'android_channel_id'|'ios_category'|'android'|'ios'|'ios_transport'|'buttons'|'background'|'platforms'|'localization'|'fcm'|'apns' $key */
     private function option(string $key, mixed $value): self
     {
         $this->options[$key] = $value;

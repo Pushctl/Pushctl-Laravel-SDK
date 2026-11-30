@@ -137,9 +137,20 @@ $message = PushctlMessage::create()
     ->apns(headers: ['apns-priority' => 5], payload: ['aps' => ['badge' => 0]]);
 ```
 
+To route a tracked iOS send through Firebase, select `IosTransport::Fcm` and put the optional Apple-specific Firebase fields in `fcm.apns`. Configure Firebase for the iOS app in Pushctl and register the receiving installation with the native iOS SDK first. Direct APNs is the default.
+
+```php
+use Pushctl\PushctlLaravel\Messages\IosTransport;
+
+$message = PushctlMessage::create('Order ready')
+    ->platforms(NotificationPlatform::Ios)
+    ->iosTransport(IosTransport::Fcm)
+    ->fcm(['apns' => ['fcm_options' => ['analytics_label' => 'ios_orders']]]);
+```
+
 ### Direct provider sends
 
-Use `sendFcm` with `FcmTarget::topic()`, `FcmTarget::condition()`, or `FcmTarget::installation()`. The installation is a Pushctl installation ID. Supply FCM fields in the message and pass the target separately. Use `validateOnly: true` to ask FCM to validate without sending.
+Use `sendFcm` with `FcmTarget::topic()`, `FcmTarget::condition()`, or `FcmTarget::installation()`. The installation is a Pushctl installation ID. For a topic or condition, pass `fcmPlatform: NotificationPlatform::Ios` to use the configured iOS Firebase project. Supply FCM fields in the message and pass the target separately. Use `validateOnly: true` to ask FCM to validate without sending.
 
 ```php
 use Pushctl\PushctlLaravel\Messages\FcmTarget;
@@ -152,7 +163,7 @@ $response = app(Pushctl::class)->sendFcm(
 );
 ```
 
-Manage topic membership for an active Android installation with its Pushctl installation ID and a server token with `notifications:send`. Use `subscribeToFcmTopic` to create a subscription and `unsubscribeFromFcmTopic` to remove it. Use `getFcmTopicSubscription` for one membership and `listFcmTopicSubscriptions` for a page. Pass the returned `data.next_page_token` as `pageToken` for the next page. To ensure a subscription exists when retrying, use `updateFcmTopicSubscription($installationId, $topic, allowMissing: true)`. The Firebase service account needs permissions for the matching [FCM topic subscription operation](https://firebase.google.com/docs/reference/fcm/fcmtopics/rest/v1/projects.registrations.topicSubscriptions).
+Manage topic membership for an active Android or Firebase-enabled iOS installation with its Pushctl installation ID and a server token with `notifications:send`. Use `subscribeToFcmTopic` to create a subscription and `unsubscribeFromFcmTopic` to remove it. Use `getFcmTopicSubscription` for one membership and `listFcmTopicSubscriptions` for a page. Pass the returned `data.next_page_token` as `pageToken` for the next page. To ensure a subscription exists when retrying, use `updateFcmTopicSubscription($installationId, $topic, allowMissing: true)`. The Firebase service account needs permissions for the matching [FCM topic subscription operation](https://firebase.google.com/docs/reference/fcm/fcmtopics/rest/v1/projects.registrations.topicSubscriptions).
 
 Use `sendApns` with `ApnsTarget::registered()` for a target registered with Pushctl or `ApnsTarget::channel()` for a Live Activity broadcast channel. The registered target ID comes from Pushctl, and the channel ID comes from APNs. Use the APNs payload and headers for the selected target type.
 

@@ -11,6 +11,7 @@ use Pushctl\PushctlLaravel\Messages\ApnsTarget;
 use Pushctl\PushctlLaravel\Messages\ApnsTargetType;
 use Pushctl\PushctlLaravel\Messages\FcmTarget;
 use Pushctl\PushctlLaravel\Messages\LiveActivity;
+use Pushctl\PushctlLaravel\Messages\NowPlayingSession;
 use Pushctl\PushctlLaravel\Messages\PushctlMessage;
 
 /**
@@ -22,6 +23,7 @@ use Pushctl\PushctlLaravel\Messages\PushctlMessage;
  * @method static Response listInstallationApnsTargets(string $installationId, int $page = 1)
  * @method static Response deleteApnsTarget(string $targetId)
  * @method static Response sendLiveActivity(ApnsTarget $target, LiveActivity $activity, array<string, string|int> $headers = [])
+ * @method static Response sendNowPlaying(ApnsTarget $target, NowPlayingSession $session, array<string, string|int> $headers = [])
  * @method static Response createApnsChannel(ApnsChannelStoragePolicy $storagePolicy, ?string $requestId = null)
  * @method static Response listApnsChannels(?string $requestId = null)
  * @method static Response getApnsChannel(string $channelId, ?string $requestId = null)

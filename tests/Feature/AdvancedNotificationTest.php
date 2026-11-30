@@ -6,12 +6,14 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Pushctl\PushctlLaravel\Messages\ApnsChannelStoragePolicy;
+use Pushctl\PushctlLaravel\Messages\ApnsEnvironment;
 use Pushctl\PushctlLaravel\Messages\ApnsTarget;
 use Pushctl\PushctlLaravel\Messages\ApnsTargetType;
 use Pushctl\PushctlLaravel\Messages\FcmTarget;
 use Pushctl\PushctlLaravel\Messages\IosOptions;
 use Pushctl\PushctlLaravel\Messages\LiveActivity;
 use Pushctl\PushctlLaravel\Messages\NotificationPlatform;
+use Pushctl\PushctlLaravel\Messages\NowPlayingSession;
 use Pushctl\PushctlLaravel\Messages\PushctlMessage;
 use Pushctl\PushctlLaravel\Pushctl;
 
@@ -173,4 +175,45 @@ it('registers, lists and deletes server-managed Apple push targets', function ()
         && $request->data() === ['type' => 'mdm', 'identifier' => 'opaque-apple-token']);
     Http::assertSent(fn (Request $request): bool => $request->method() === 'GET' && $request->url() === $base.'?page=2');
     Http::assertSent(fn (Request $request): bool => $request->method() === 'DELETE' && $request->url() === $base.'/device-456');
+});
+
+it('registers and sends to a Now Playing session target in the selected APNs environment', function () {
+    config()->set('pushctl.url', 'https://pushctl.example');
+    config()->set('pushctl.token', 'secret-token');
+    $endpoint = 'https://pushctl.example/api/v1/provider-notifications/apns';
+    $targetId = '01JVTEST7QY5V4DPM8AB0W9K3H';
+
+    Http::preventStrayRequests();
+    Http::fake([
+        $endpoint.'/targets/media-session' => Http::response(['data' => ['id' => $targetId]], 201),
+        $endpoint => Http::response(['data' => ['request_id' => 'apple-request-id']]),
+    ]);
+
+    $client = app(Pushctl::class);
+    $registeredTarget = $client->registerApnsTarget('media-session', ApnsTargetType::NowPlayingUpdate, 'opaque-session-token');
+    expect($registeredTarget->json('data.id'))->toBe($targetId);
+
+    $response = $client->sendNowPlaying(
+        ApnsTarget::registered($targetId, environment: ApnsEnvironment::Production),
+        NowPlayingSession::end('session-1', timestamp: 1_800_000_000),
+        headers: ['apns-priority' => 10],
+    );
+    expect($response->json('data.request_id'))->toBe('apple-request-id');
+
+    Http::assertSent(fn (Request $request): bool => $request->method() === 'PUT'
+        && $request->url() === $endpoint.'/targets/media-session'
+        && $request->data() === ['type' => 'now_playing_update', 'identifier' => 'opaque-session-token']);
+    Http::assertSent(fn (Request $request): bool => $request->method() === 'POST'
+        && $request->url() === $endpoint
+        && json_decode($request->body(), true, flags: JSON_THROW_ON_ERROR) === [
+            'recipients' => ['target_id' => $targetId, 'apns_environment' => 'production'],
+            'apns' => [
+                'headers' => ['apns-push-type' => 'nowplaying', 'apns-priority' => 10],
+                'payload' => ['aps' => [
+                    'event' => 'end',
+                    'timestamp' => 1_800_000_000,
+                    'attributes' => ['id' => 'session-1'],
+                ]],
+            ],
+        ]);
 });

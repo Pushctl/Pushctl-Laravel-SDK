@@ -11,6 +11,7 @@ use Pushctl\PushctlLaravel\Messages\IosOptions;
 use Pushctl\PushctlLaravel\Messages\LiveActivity;
 use Pushctl\PushctlLaravel\Messages\NotificationButton;
 use Pushctl\PushctlLaravel\Messages\NotificationPlatform;
+use Pushctl\PushctlLaravel\Messages\NowPlayingSession;
 use Pushctl\PushctlLaravel\Messages\PushctlMessage;
 
 it('serializes typed platform options, localized messages, and notification buttons without losing zero and false', function () {
@@ -82,6 +83,18 @@ it('keeps explicit provider payloads separate from legacy platform overrides', f
     ]);
 });
 
+it('serializes Android native styles and semantic text for the receiving app', function () {
+    $style = [
+        'type' => 'metric',
+        'critical_metric' => -1,
+        'metrics' => [['label' => 'Distance', 'value_type' => 'decimal', 'value' => 0.25, 'unit' => 'km', 'semantic_style' => 'info']],
+    ];
+    $semanticText = [['text' => 'Distance '], ['text' => '0.25 km', 'semantic_style' => 'info']];
+    $message = PushctlMessage::create()->androidOptions(new AndroidOptions(style: $style, semanticText: $semanticText));
+
+    expect($message->toArray(['user-1'])['options']['android'])->toBe(['style' => $style, 'semantic_text' => $semanticText]);
+});
+
 it('encodes reply fields with system defaults as an object', function () {
     $button = new NotificationButton('reply', 'Reply', input: new ButtonInput);
 
@@ -139,4 +152,23 @@ it('builds Live Activity endings and rejects conflicting start options', functio
 
     expect(fn (): LiveActivity => LiveActivity::start('OrderAttributes', [], [], ['title' => 'Order'], inputPushToken: true, inputPushChannel: 'a/b+c=='))
         ->toThrow(InvalidArgumentException::class);
+});
+
+it('preserves app-defined Now Playing attributes for starts and updates', function () {
+    $attributes = ['id' => 'session-1', 'track' => ['title' => 'Overture'], 'isPlaying' => false];
+
+    expect(NowPlayingSession::start($attributes, timestamp: 1_800_000_000)->toArray())->toBe(['aps' => [
+        'event' => 'start',
+        'timestamp' => 1_800_000_000,
+        'attributes' => $attributes,
+    ]])->and(NowPlayingSession::update($attributes, timestamp: 1_800_000_010)->toArray())->toBe(['aps' => [
+        'event' => 'update',
+        'timestamp' => 1_800_000_010,
+        'attributes' => $attributes,
+    ]]);
+});
+
+it('requires a string session ID for a Now Playing payload', function () {
+    expect(fn (): NowPlayingSession => NowPlayingSession::start(['track' => 'Overture']))
+        ->toThrow(InvalidArgumentException::class, 'Now Playing attributes require a session ID.');
 });

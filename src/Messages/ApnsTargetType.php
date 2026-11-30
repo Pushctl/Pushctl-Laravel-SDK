@@ -8,6 +8,8 @@ enum ApnsTargetType: string
 {
     case LiveActivityStart = 'live_activity_start';
     case LiveActivityUpdate = 'live_activity_update';
+    case NowPlayingStart = 'now_playing_start';
+    case NowPlayingUpdate = 'now_playing_update';
     case Voip = 'voip';
     case PushToTalk = 'pushtotalk';
     case FileProvider = 'fileprovider';

@@ -14,6 +14,7 @@ use Pushctl\PushctlLaravel\Messages\ApnsTarget;
 use Pushctl\PushctlLaravel\Messages\ApnsTargetType;
 use Pushctl\PushctlLaravel\Messages\FcmTarget;
 use Pushctl\PushctlLaravel\Messages\LiveActivity;
+use Pushctl\PushctlLaravel\Messages\NowPlayingSession;
 use Pushctl\PushctlLaravel\Messages\PushctlMessage;
 
 final readonly class Pushctl
@@ -89,6 +90,12 @@ final readonly class Pushctl
     public function sendLiveActivity(ApnsTarget $target, LiveActivity $activity, array $headers = []): Response
     {
         return $this->sendApns($target, $activity->toArray(), ['apns-push-type' => 'liveactivity'] + $headers);
+    }
+
+    /** @param array<string, string|int> $headers */
+    public function sendNowPlaying(ApnsTarget $target, NowPlayingSession $session, array $headers = []): Response
+    {
+        return $this->sendApns($target, $session->toArray(), ['apns-push-type' => 'nowplaying'] + $headers);
     }
 
     public function createApnsChannel(ApnsChannelStoragePolicy $storagePolicy, ?string $requestId = null): Response

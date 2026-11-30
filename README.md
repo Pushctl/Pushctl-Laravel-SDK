@@ -124,6 +124,7 @@ $message = PushctlMessage::create('Order ready', 'Your order is ready for collec
 ```
 
 - Android options cover app resources and localization, notification channels, replacement, visibility, groups, sounds, vibration, lights, styles, and progress. The receiving app controls native features that depend on local resources and settings.
+- For a receiving app with the opt-in Android adapter, use `AndroidOptions(style: ['type' => 'metric', 'metrics' => [...]], semanticText: [...])` for Android 17 metrics and semantic text, or use `type: progress` with `points` and `segments` for Android 16 progress templates. Include title and body content for older receivers.
 - iOS options cover the APNs alert, badge, sound, category, thread, interruption level, relevance score, Focus filter, and attachments. Use `IosAttachment` to configure optional thumbnail visibility, timing, and clipping. Use `IosCriticalSound` when the receiving app supports Critical Alerts. A badge of `0` clears the badge.
 - `buttons` applies the same button definitions to both platforms. Set `buttons` on `AndroidOptions` or `IosOptions` to override that list for one platform. The receiving app handles the action ID. Set `input` to a `ButtonInput` for inline replies and use `behavior: 'background'` for native background actions. iOS action categories and rich media require the corresponding receiving SDK setup.
 - Use `platforms(NotificationPlatform::Ios)` or `platforms(NotificationPlatform::Android)` to restrict a send. Use `background()` for data updates intended for a receiving app with background handling configured.
@@ -195,6 +196,24 @@ $pushctl->sendLiveActivity(
 ```
 
 Use `listApnsChannels`, `getApnsChannel`, and `deleteApnsChannel` to manage Apple channels. Channel creation and broadcast depend on the app’s APNs broadcast capability and OS support. [Apple ActivityKit push documentation](https://developer.apple.com/documentation/activitykit/starting-and-updating-live-activities-with-activitykit-push-notifications)
+
+### Now Playing remote sessions
+
+Use `sendNowPlaying` with `NowPlayingSession::start`, `update`, or `end` for an app with Apple's Remote Media Session Extension on iOS 27, iPadOS 27, or Mac Catalyst 27. Register the framework's push-to-start token as `ApnsTargetType::NowPlayingStart` and the session token as `ApnsTargetType::NowPlayingUpdate`. Use the update target for both updates and endings. Start and update attributes must match your app's session attributes type and include its string `id`. [Apple Now Playing remote sessions](https://developer.apple.com/documentation/nowplaying/publishing-remote-media-sessions)
+
+```php
+use Pushctl\PushctlLaravel\Messages\ApnsEnvironment;
+use Pushctl\PushctlLaravel\Messages\ApnsTarget;
+use Pushctl\PushctlLaravel\Messages\NowPlayingSession;
+use Pushctl\PushctlLaravel\Pushctl;
+
+app(Pushctl::class)->sendNowPlaying(
+    ApnsTarget::registered($updateTargetId, environment: ApnsEnvironment::Production),
+    NowPlayingSession::end('session-123'),
+);
+```
+
+Set `ApnsEnvironment::Production` for a production Now Playing token when your Pushctl app defaults to the sandbox. Apple documents that iOS and iPadOS 27 currently provision production tokens for these sessions even with a development entitlement. [Apple iOS and iPadOS 27 release notes](https://developer.apple.com/documentation/ios-ipados-release-notes/ios-ipados-27-release-notes)
 
 ## Changelog
 

@@ -51,6 +51,40 @@ final readonly class Pushctl
         ])->throw();
     }
 
+    public function listFcmTopicSubscriptions(string $installationId, ?int $pageSize = null, ?string $pageToken = null): Response
+    {
+        return $this->request()->get($this->fcmTopicSubscriptionsPath($installationId), array_filter([
+            'page_size' => $pageSize,
+            'page_token' => $pageToken,
+        ], static fn (int|string|null $value): bool => $value !== null))->throw();
+    }
+
+    public function getFcmTopicSubscription(string $installationId, string $topic): Response
+    {
+        return $this->request()->get($this->fcmTopicSubscriptionsPath($installationId), ['topic' => $topic])->throw();
+    }
+
+    public function subscribeToFcmTopic(string $installationId, string $topic): Response
+    {
+        return $this->request()->post($this->fcmTopicSubscriptionsPath($installationId), ['topic' => $topic])->throw();
+    }
+
+    public function updateFcmTopicSubscription(string $installationId, string $topic, ?bool $allowMissing = null): Response
+    {
+        return $this->request()->patch($this->fcmTopicSubscriptionsPath($installationId), [
+            'topic' => $topic,
+            ...($allowMissing === null ? [] : ['allow_missing' => $allowMissing]),
+        ])->throw();
+    }
+
+    public function unsubscribeFromFcmTopic(string $installationId, string $topic, ?bool $allowMissing = null): Response
+    {
+        return $this->request()->withQueryParameters([
+            'topic' => $topic,
+            ...($allowMissing === null ? [] : ['allow_missing' => $allowMissing ? 'true' : 'false']),
+        ])->delete($this->fcmTopicSubscriptionsPath($installationId))->throw();
+    }
+
     /**
      * @param  array<string, mixed>  $payload
      * @param  array<string, string|int>  $headers
@@ -130,6 +164,11 @@ final readonly class Pushctl
             'channel_id' => $channelId,
             'request_id' => $requestId,
         ], static fn (?string $value): bool => $value !== null);
+    }
+
+    private function fcmTopicSubscriptionsPath(string $installationId): string
+    {
+        return '/api/v1/provider-notifications/fcm/installations/'.rawurlencode($installationId).'/topic-subscriptions';
     }
 
     private function request(?string $idempotencyKey = null): PendingRequest

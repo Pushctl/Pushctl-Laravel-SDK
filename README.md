@@ -152,6 +152,8 @@ $response = app(Pushctl::class)->sendFcm(
 );
 ```
 
+Manage topic membership for an active Android installation with its Pushctl installation ID and a server token with `notifications:send`. Use `subscribeToFcmTopic` to create a subscription and `unsubscribeFromFcmTopic` to remove it. Use `getFcmTopicSubscription` for one membership and `listFcmTopicSubscriptions` for a page. Pass the returned `data.next_page_token` as `pageToken` for the next page. To ensure a subscription exists when retrying, use `updateFcmTopicSubscription($installationId, $topic, allowMissing: true)`. The Firebase service account needs permissions for the matching [FCM topic subscription operation](https://firebase.google.com/docs/reference/fcm/fcmtopics/rest/v1/projects.registrations.topicSubscriptions).
+
 Use `sendApns` with `ApnsTarget::registered()` for a target registered with Pushctl or `ApnsTarget::channel()` for a Live Activity broadcast channel. The registered target ID comes from Pushctl, and the channel ID comes from APNs. Use the APNs payload and headers for the selected target type.
 
 ```php

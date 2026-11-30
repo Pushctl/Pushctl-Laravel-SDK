@@ -17,6 +17,11 @@ use Pushctl\PushctlLaravel\Messages\PushctlMessage;
 /**
  * @method static Response send(PushctlMessage $message, string|array<mixed> $recipients)
  * @method static Response sendFcm(FcmTarget $target, array<string, mixed> $message, bool $validateOnly = false)
+ * @method static Response listFcmTopicSubscriptions(string $installationId, ?int $pageSize = null, ?string $pageToken = null)
+ * @method static Response getFcmTopicSubscription(string $installationId, string $topic)
+ * @method static Response subscribeToFcmTopic(string $installationId, string $topic)
+ * @method static Response updateFcmTopicSubscription(string $installationId, string $topic, ?bool $allowMissing = null)
+ * @method static Response unsubscribeFromFcmTopic(string $installationId, string $topic, ?bool $allowMissing = null)
  * @method static Response sendApns(ApnsTarget $target, array<string, mixed> $payload, array<string, string|int> $headers = [])
  * @method static Response registerApnsTarget(string $targetId, ApnsTargetType $type, string $identifier)
  * @method static Response listApnsTargets(int $page = 1)

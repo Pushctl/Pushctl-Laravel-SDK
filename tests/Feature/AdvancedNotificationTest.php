@@ -217,3 +217,39 @@ it('registers and sends to a Now Playing session target in the selected APNs env
             ],
         ]);
 });
+
+it('registers a Wallet pass topic and sends an empty JSON object to the registered target', function () {
+    config()->set('pushctl.url', 'https://pushctl.example');
+    config()->set('pushctl.token', 'secret-token');
+    $endpoint = 'https://pushctl.example/api/v1/provider-notifications/apns';
+    $targetId = '01JVTEST7QY5V4DPM8AB0W9K3H';
+
+    Http::preventStrayRequests();
+    Http::fake([
+        $endpoint.'/targets/wallet-membership' => Http::response(['data' => ['id' => $targetId]], 201),
+        $endpoint => Http::response(['data' => ['request_id' => 'wallet-refresh']]),
+    ]);
+
+    $client = app(Pushctl::class);
+    $target = $client->registerApnsTarget(
+        'wallet-membership',
+        ApnsTargetType::WalletPass,
+        'registered-wallet-token',
+        walletPassTopic: 'pass.com.example.membership',
+    );
+    expect($target->json('data.id'))->toBe($targetId);
+
+    $response = $client->sendWalletPass($targetId);
+    expect($response->json('data.request_id'))->toBe('wallet-refresh');
+
+    Http::assertSent(fn (Request $request): bool => $request->method() === 'PUT'
+        && $request->url() === $endpoint.'/targets/wallet-membership'
+        && $request->data() === [
+            'type' => 'wallet_pass',
+            'identifier' => 'registered-wallet-token',
+            'wallet_pass_topic' => 'pass.com.example.membership',
+        ]);
+    Http::assertSent(fn (Request $request): bool => $request->method() === 'POST'
+        && $request->url() === $endpoint
+        && $request->body() === '{"recipients":{"target_id":"01JVTEST7QY5V4DPM8AB0W9K3H"},"apns":{"headers":{},"payload":{}}}');
+});

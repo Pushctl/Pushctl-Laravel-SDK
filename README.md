@@ -217,6 +217,27 @@ app(Pushctl::class)->sendNowPlaying(
 
 Set `ApnsEnvironment::Production` for a production Now Playing token when your Pushctl app defaults to the sandbox. Apple documents that iOS and iPadOS 27 currently provision production tokens for these sessions even with a development entitlement. [Apple iOS and iPadOS 27 release notes](https://developer.apple.com/documentation/ios-ipados-release-notes/ios-ipados-27-release-notes)
 
+### Apple Wallet passes
+
+Upload the matching Pass Type ID certificate and PEM private key in your Pushctl application settings. Register the push token that Wallet sends your pass web service as a server-managed target. Use a stable target key so you can rotate the token on the same registration. [Apple Wallet pass updates](https://developer.apple.com/documentation/walletpasses/adding-a-web-service-to-update-passes)
+
+```php
+use Pushctl\PushctlLaravel\Messages\ApnsTargetType;
+use Pushctl\PushctlLaravel\Pushctl;
+
+$pushctl = app(Pushctl::class);
+$target = $pushctl->registerApnsTarget(
+    $stableRegistrationKey,
+    ApnsTargetType::WalletPass,
+    $walletPushToken,
+    walletPassTopic: 'pass.com.example.membership',
+);
+
+$pushctl->sendWalletPass($target->json('data.id'));
+```
+
+Pushctl sends an empty JSON object to production APNs using the pass certificate. Wallet uses your web service to fetch and display the signed update.
+
 ## Changelog
 
 Please see [CHANGELOG](CHANGELOG.md) for more information on what has changed recently.

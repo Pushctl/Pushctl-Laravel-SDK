@@ -97,11 +97,12 @@ final readonly class Pushctl
         ])->throw();
     }
 
-    public function registerApnsTarget(string $targetId, ApnsTargetType $type, string $identifier): Response
+    public function registerApnsTarget(string $targetId, ApnsTargetType $type, string $identifier, ?string $walletPassTopic = null): Response
     {
         return $this->request()->put(self::APNS_TARGETS_PATH.'/'.rawurlencode($targetId), [
             'type' => $type->value,
             'identifier' => $identifier,
+            ...($walletPassTopic === null ? [] : ['wallet_pass_topic' => $walletPassTopic]),
         ])->throw();
     }
 
@@ -130,6 +131,12 @@ final readonly class Pushctl
     public function sendNowPlaying(ApnsTarget $target, NowPlayingSession $session, array $headers = []): Response
     {
         return $this->sendApns($target, $session->toArray(), ['apns-push-type' => 'nowplaying'] + $headers);
+    }
+
+    /** @param array<string, string|int> $headers */
+    public function sendWalletPass(string $registeredTargetId, array $headers = []): Response
+    {
+        return $this->sendApns(ApnsTarget::registered($registeredTargetId), [], $headers);
     }
 
     public function createApnsChannel(ApnsChannelStoragePolicy $storagePolicy, ?string $requestId = null): Response

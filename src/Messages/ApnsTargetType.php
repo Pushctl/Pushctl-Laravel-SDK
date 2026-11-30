@@ -19,4 +19,5 @@ enum ApnsTargetType: string
     case Accessory = 'accessory';
     case Complication = 'complication';
     case Mdm = 'mdm';
+    case WalletPass = 'wallet_pass';
 }

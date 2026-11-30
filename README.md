@@ -170,6 +170,30 @@ $response = app(Pushctl::class)->sendApns(
 
 Direct sends return the provider acceptance or validation response. Use the regular `send` method for queued notifications and Pushctl per-installation tracking by external user ID.
 
+### Live Activities
+
+Use `LiveActivity::start`, `LiveActivity::update`, or `LiveActivity::end` to build an ActivityKit payload. Start sends require the registered push-to-start target. Updates and endings can use a registered activity target or an Apple broadcast channel. Activity attributes and content state must match the types declared by the receiving iOS app.
+
+```php
+use Pushctl\PushctlLaravel\Messages\ApnsChannelStoragePolicy;
+use Pushctl\PushctlLaravel\Messages\ApnsTarget;
+use Pushctl\PushctlLaravel\Messages\LiveActivity;
+use Pushctl\PushctlLaravel\Pushctl;
+
+$pushctl = app(Pushctl::class);
+$channel = $pushctl->createApnsChannel(ApnsChannelStoragePolicy::MostRecentMessage);
+$channelId = $channel->json('data.channel_id');
+
+// Send once the iOS app has subscribed the activity to this channel.
+$pushctl->sendLiveActivity(
+    ApnsTarget::channel($channelId),
+    LiveActivity::update(['ready' => true]),
+    headers: ['apns-priority' => 5, 'apns-expiration' => time() + 300],
+);
+```
+
+Use `listApnsChannels`, `getApnsChannel`, and `deleteApnsChannel` to manage Apple channels. Channel creation and broadcast depend on the app’s APNs broadcast capability and OS support. [Apple ActivityKit push documentation](https://developer.apple.com/documentation/activitykit/starting-and-updating-live-activities-with-activitykit-push-notifications)
+
 ## Changelog
 
 Please see [CHANGELOG](CHANGELOG.md) for more information on what has changed recently.

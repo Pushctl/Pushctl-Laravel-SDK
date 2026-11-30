@@ -3,10 +3,13 @@
 declare(strict_types=1);
 
 use Illuminate\Http\Client\Request;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use Pushctl\PushctlLaravel\Messages\ApnsChannelStoragePolicy;
 use Pushctl\PushctlLaravel\Messages\ApnsTarget;
 use Pushctl\PushctlLaravel\Messages\FcmTarget;
 use Pushctl\PushctlLaravel\Messages\IosOptions;
+use Pushctl\PushctlLaravel\Messages\LiveActivity;
 use Pushctl\PushctlLaravel\Messages\NotificationPlatform;
 use Pushctl\PushctlLaravel\Messages\PushctlMessage;
 use Pushctl\PushctlLaravel\Pushctl;
@@ -80,3 +83,68 @@ it('uses the direct APNs endpoint with a registered target or broadcast channel'
     'registered target' => [fn (string $target): ApnsTarget => ApnsTarget::registered($target), 'target_id'],
     'broadcast channel' => [fn (string $target): ApnsTarget => ApnsTarget::channel($target), 'channel_id'],
 ]);
+
+it('creates an APNs channel using the selected storage policy', function () {
+    config()->set('pushctl.url', 'https://pushctl.example');
+    config()->set('pushctl.token', 'secret-token');
+
+    Http::fake(['pushctl.example/*' => Http::response(['data' => ['channel_id' => 'a/b+c==']])]);
+
+    $response = app(Pushctl::class)->createApnsChannel(ApnsChannelStoragePolicy::MostRecentMessage, '55155cae-bd79-464b-be8d-ae2da06ce215');
+
+    expect($response->json('data.channel_id'))->toBe('a/b+c==');
+
+    Http::assertSent(fn (Request $request): bool => $request->url() === 'https://pushctl.example/api/v1/provider-notifications/apns/channels'
+        && $request->method() === 'POST'
+        && $request->data() === ['storage_policy' => 1, 'request_id' => '55155cae-bd79-464b-be8d-ae2da06ce215']);
+});
+
+it('queries APNs channels without putting their identifiers in a path segment', function (Closure $operation, string $method, array $query) {
+    config()->set('pushctl.url', 'https://pushctl.example');
+    config()->set('pushctl.token', 'secret-token');
+
+    Http::fake(['pushctl.example/*' => Http::response(['data' => []])]);
+
+    $response = $operation(app(Pushctl::class));
+
+    expect($response->successful())->toBeTrue();
+
+    Http::assertSent(function (Request $request) use ($method, $query): bool {
+        parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $parameters);
+
+        return $request->method() === $method
+            && parse_url($request->url(), PHP_URL_PATH) === '/api/v1/provider-notifications/apns/channels'
+            && $parameters === $query;
+    });
+})->with([
+    'list' => [fn (Pushctl $client): Response => $client->listApnsChannels('request'), 'GET', ['request_id' => 'request']],
+    'inspect' => [fn (Pushctl $client): Response => $client->getApnsChannel('a/b+c=='), 'GET', ['channel_id' => 'a/b+c==']],
+    'delete' => [fn (Pushctl $client): Response => $client->deleteApnsChannel('a/b+c==', 'request'), 'DELETE', ['channel_id' => 'a/b+c==', 'request_id' => 'request']],
+]);
+
+it('sends Live Activity updates through the selected APNs channel', function () {
+    config()->set('pushctl.url', 'https://pushctl.example');
+    config()->set('pushctl.token', 'secret-token');
+
+    Http::fake(['pushctl.example/*' => Http::response(['data' => ['request_id' => 'apple-request-id']])]);
+
+    app(Pushctl::class)->sendLiveActivity(
+        ApnsTarget::channel('a/b+c=='),
+        LiveActivity::update([], timestamp: 1_800_000_000, staleDate: 1_800_000_060),
+        headers: ['apns-priority' => 5],
+    );
+
+    Http::assertSent(fn (Request $request): bool => $request->url() === 'https://pushctl.example/api/v1/provider-notifications/apns'
+        && $request->body() === json_encode([
+            'recipients' => ['channel_id' => 'a/b+c=='],
+            'apns' => [
+                'headers' => ['apns-push-type' => 'liveactivity', 'apns-priority' => 5],
+                'payload' => ['aps' => [
+                    'timestamp' => 1_800_000_000,
+                    'event' => 'update',
+                    'content-state' => (object) [],
+                    'stale-date' => 1_800_000_060,
+                ]],
+            ],
+        ], JSON_THROW_ON_ERROR));
+});

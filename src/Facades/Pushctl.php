@@ -6,14 +6,21 @@ namespace Pushctl\PushctlLaravel\Facades;
 
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Facade;
+use Pushctl\PushctlLaravel\Messages\ApnsChannelStoragePolicy;
 use Pushctl\PushctlLaravel\Messages\ApnsTarget;
 use Pushctl\PushctlLaravel\Messages\FcmTarget;
+use Pushctl\PushctlLaravel\Messages\LiveActivity;
 use Pushctl\PushctlLaravel\Messages\PushctlMessage;
 
 /**
  * @method static Response send(PushctlMessage $message, string|array<mixed> $recipients)
  * @method static Response sendFcm(FcmTarget $target, array<string, mixed> $message, bool $validateOnly = false)
  * @method static Response sendApns(ApnsTarget $target, array<string, mixed> $payload, array<string, string|int> $headers = [])
+ * @method static Response sendLiveActivity(ApnsTarget $target, LiveActivity $activity, array<string, string|int> $headers = [])
+ * @method static Response createApnsChannel(ApnsChannelStoragePolicy $storagePolicy, ?string $requestId = null)
+ * @method static Response listApnsChannels(?string $requestId = null)
+ * @method static Response getApnsChannel(string $channelId, ?string $requestId = null)
+ * @method static Response deleteApnsChannel(string $channelId, ?string $requestId = null)
  *
  * @see \Pushctl\PushctlLaravel\Pushctl
  */

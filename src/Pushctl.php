@@ -9,12 +9,16 @@ use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use InvalidArgumentException;
 use LogicException;
+use Pushctl\PushctlLaravel\Messages\ApnsChannelStoragePolicy;
 use Pushctl\PushctlLaravel\Messages\ApnsTarget;
 use Pushctl\PushctlLaravel\Messages\FcmTarget;
+use Pushctl\PushctlLaravel\Messages\LiveActivity;
 use Pushctl\PushctlLaravel\Messages\PushctlMessage;
 
 final readonly class Pushctl
 {
+    private const string APNS_CHANNELS_PATH = '/api/v1/provider-notifications/apns/channels';
+
     public function __construct(
         private Factory $http,
         private string $url,
@@ -53,6 +57,46 @@ final readonly class Pushctl
             'recipients' => $target->toArray(),
             'apns' => ['headers' => (object) $headers, 'payload' => (object) $payload],
         ])->throw();
+    }
+
+    /** @param array<string, string|int> $headers */
+    public function sendLiveActivity(ApnsTarget $target, LiveActivity $activity, array $headers = []): Response
+    {
+        return $this->sendApns($target, $activity->toArray(), ['apns-push-type' => 'liveactivity'] + $headers);
+    }
+
+    public function createApnsChannel(ApnsChannelStoragePolicy $storagePolicy, ?string $requestId = null): Response
+    {
+        return $this->request()->post(self::APNS_CHANNELS_PATH, [
+            'storage_policy' => $storagePolicy->value,
+            ...($requestId === null ? [] : ['request_id' => $requestId]),
+        ])->throw();
+    }
+
+    public function listApnsChannels(?string $requestId = null): Response
+    {
+        return $this->request()->get(self::APNS_CHANNELS_PATH, $this->channelQuery(null, $requestId))->throw();
+    }
+
+    public function getApnsChannel(string $channelId, ?string $requestId = null): Response
+    {
+        return $this->request()->get(self::APNS_CHANNELS_PATH, $this->channelQuery($channelId, $requestId))->throw();
+    }
+
+    public function deleteApnsChannel(string $channelId, ?string $requestId = null): Response
+    {
+        return $this->request()->withQueryParameters($this->channelQuery($channelId, $requestId))
+            ->delete(self::APNS_CHANNELS_PATH)
+            ->throw();
+    }
+
+    /** @return array{channel_id?: string, request_id?: string} */
+    private function channelQuery(?string $channelId, ?string $requestId): array
+    {
+        return array_filter([
+            'channel_id' => $channelId,
+            'request_id' => $requestId,
+        ], static fn (?string $value): bool => $value !== null);
     }
 
     private function request(?string $idempotencyKey = null): PendingRequest

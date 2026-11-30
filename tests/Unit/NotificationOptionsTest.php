@@ -8,6 +8,7 @@ use Pushctl\PushctlLaravel\Messages\IosAlert;
 use Pushctl\PushctlLaravel\Messages\IosAttachment;
 use Pushctl\PushctlLaravel\Messages\IosCriticalSound;
 use Pushctl\PushctlLaravel\Messages\IosOptions;
+use Pushctl\PushctlLaravel\Messages\LiveActivity;
 use Pushctl\PushctlLaravel\Messages\NotificationButton;
 use Pushctl\PushctlLaravel\Messages\NotificationPlatform;
 use Pushctl\PushctlLaravel\Messages\PushctlMessage;
@@ -85,4 +86,41 @@ it('encodes reply fields with system defaults as an object', function () {
     $button = new NotificationButton('reply', 'Reply', input: new ButtonInput);
 
     expect(json_encode($button->toArray(), JSON_THROW_ON_ERROR))->toBe('{"id":"reply","text":"Reply","input":{}}');
+});
+
+it('builds Live Activity starts with native localized alerts and a channel subscription', function () {
+    $activity = LiveActivity::start(
+        attributesType: 'OrderAttributes',
+        attributes: ['orderId' => '123'],
+        contentState: ['ready' => false],
+        alert: ['title' => ['loc-key' => 'ORDER_TITLE', 'loc-args' => ['123']]],
+        timestamp: 1_800_000_000,
+        relevanceScore: 0,
+        inputPushChannel: 'a/b+c==',
+    );
+
+    expect(json_decode(json_encode($activity->toArray(), JSON_THROW_ON_ERROR), true, flags: JSON_THROW_ON_ERROR))->toBe(['aps' => [
+        'timestamp' => 1_800_000_000,
+        'event' => 'start',
+        'content-state' => ['ready' => false],
+        'alert' => ['title' => ['loc-key' => 'ORDER_TITLE', 'loc-args' => ['123']]],
+        'relevance-score' => 0,
+        'attributes-type' => 'OrderAttributes',
+        'attributes' => ['orderId' => '123'],
+        'input-push-channel' => 'a/b+c==',
+    ]]);
+});
+
+it('builds Live Activity endings and rejects conflicting start options', function () {
+    $activity = LiveActivity::end(['ready' => true], timestamp: 1_800_000_000, dismissalDate: 0);
+
+    expect(json_decode(json_encode($activity->toArray(), JSON_THROW_ON_ERROR), true, flags: JSON_THROW_ON_ERROR))->toBe(['aps' => [
+        'timestamp' => 1_800_000_000,
+        'event' => 'end',
+        'content-state' => ['ready' => true],
+        'dismissal-date' => 0,
+    ]]);
+
+    expect(fn (): LiveActivity => LiveActivity::start('OrderAttributes', [], [], ['title' => 'Order'], inputPushToken: true, inputPushChannel: 'a/b+c=='))
+        ->toThrow(InvalidArgumentException::class);
 });

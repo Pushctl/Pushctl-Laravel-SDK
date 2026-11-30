@@ -6,7 +6,11 @@ namespace Pushctl\PushctlLaravel\Messages;
 
 /**
  * @phpstan-type Person array{name: string, key?: string, uri?: string, bot?: bool, important?: bool, icon?: string}
- * @phpstan-type Style array{type: 'big_text'|'big_picture'|'inbox'|'messaging'|'call'|'progress', title?: string, summary?: string, text?: string, image?: string, lines?: list<string>, person?: Person, conversation_title?: string, group_conversation?: bool, messages?: list<array{text: string, timestamp: int|string, person?: Person}>, kind?: string, answer_action?: string, decline_action?: string, hang_up_action?: string, is_video?: bool, verification_text?: string, verification_icon?: string, answer_button_color?: string, decline_button_color?: string}
+ * @phpstan-type SemanticStyle 'unspecified'|'info'|'safe'|'caution'|'danger'
+ * @phpstan-type Metric array{label: string, value_type: 'integer'|'decimal'|'text'|'date'|'time'|'timer'|'stopwatch'|'paused_timer'|'paused_stopwatch', value: int|float|string, unit?: string, format?: 'automatic'|'long_date'|'short_date'|'adaptive'|'chronometer', min_fraction_digits?: int, max_fraction_digits?: int, semantic_style?: SemanticStyle}
+ * @phpstan-type ProgressPoint array{position: int, id?: int, color?: string, semantic_style?: SemanticStyle}
+ * @phpstan-type ProgressSegment array{length: int, id?: int, color?: string, semantic_style?: SemanticStyle}
+ * @phpstan-type Style array{type: 'big_text'|'big_picture'|'inbox'|'messaging'|'call'|'progress'|'metric', title?: string, summary?: string, text?: string, image?: string, lines?: list<string>, person?: Person, conversation_title?: string, group_conversation?: bool, messages?: list<array{text: string, timestamp: int|string, person?: Person}>, kind?: string, answer_action?: string, decline_action?: string, hang_up_action?: string, is_video?: bool, verification_text?: string, verification_icon?: string, answer_button_color?: string, decline_button_color?: string, metrics?: non-empty-list<Metric>, critical_metric?: int, points?: list<ProgressPoint>, segments?: list<ProgressSegment>, styled_by_progress?: bool, tracker_icon?: string, start_icon?: string, end_icon?: string}
  */
 final readonly class AndroidOptions
 {
@@ -20,6 +24,7 @@ final readonly class AndroidOptions
      * @param  array{shortcut_id: string, desired_height?: int, auto_expand?: bool, suppress_notification?: bool}|null  $bubble
      * @param  bool|array{event: 'start'|'update'|'end', short_critical_text?: string}|null  $liveUpdate
      * @param  list<NotificationButton>|null  $buttons
+     * @param  list<array{text: string, semantic_style?: SemanticStyle}>|null  $semanticText
      */
     public function __construct(
         public ?string $title = null,
@@ -72,6 +77,7 @@ final readonly class AndroidOptions
         public ?string $badgeIconType = null,
         public ?string $settingsText = null,
         public ?bool $allowSystemGeneratedContextualActions = null,
+        public ?array $semanticText = null,
     ) {}
 
     /** @return array<string, mixed> */
@@ -131,6 +137,7 @@ final readonly class AndroidOptions
             'badge_icon_type' => $this->badgeIconType,
             'settings_text' => $this->settingsText,
             'allow_system_generated_contextual_actions' => $this->allowSystemGeneratedContextualActions,
+            'semantic_text' => $this->semanticText,
         ], static fn (mixed $value): bool => $value !== null);
     }
 }

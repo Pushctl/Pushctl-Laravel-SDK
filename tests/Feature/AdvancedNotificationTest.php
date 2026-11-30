@@ -7,6 +7,7 @@ use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Pushctl\PushctlLaravel\Messages\ApnsChannelStoragePolicy;
 use Pushctl\PushctlLaravel\Messages\ApnsTarget;
+use Pushctl\PushctlLaravel\Messages\ApnsTargetType;
 use Pushctl\PushctlLaravel\Messages\FcmTarget;
 use Pushctl\PushctlLaravel\Messages\IosOptions;
 use Pushctl\PushctlLaravel\Messages\LiveActivity;
@@ -147,4 +148,29 @@ it('sends Live Activity updates through the selected APNs channel', function () 
                 ]],
             ],
         ], JSON_THROW_ON_ERROR));
+});
+
+it('registers, lists and deletes server-managed Apple push targets', function () {
+    config()->set('pushctl.url', 'https://pushctl.example');
+    config()->set('pushctl.token', 'secret-token');
+    $base = 'https://pushctl.example/api/v1/provider-notifications/apns/targets';
+    $target = ['id' => '01JVTEST7QY5V4DPM8AB0W9K3H', 'target_id' => 'device-456', 'type' => 'mdm'];
+
+    Http::fake([
+        $base.'/device-456' => Http::sequence()->push(['data' => $target], 201)->push(null, 204),
+        $base.'*' => Http::response(['data' => [$target]]),
+        'https://pushctl.example/api/v1/installations/installation-1/push-targets*' => Http::response(['data' => [$target]]),
+    ]);
+
+    $client = app(Pushctl::class);
+    expect($client->registerApnsTarget('device-456', ApnsTargetType::Mdm, 'opaque-apple-token')->json('data'))->toBe($target)
+        ->and($client->listApnsTargets(page: 2)->json('data'))->toBe([$target])
+        ->and($client->listInstallationApnsTargets('installation-1')->json('data'))->toBe([$target])
+        ->and($client->deleteApnsTarget('device-456')->noContent())->toBeTrue();
+
+    Http::assertSent(fn (Request $request): bool => $request->method() === 'PUT'
+        && $request->url() === $base.'/device-456'
+        && $request->data() === ['type' => 'mdm', 'identifier' => 'opaque-apple-token']);
+    Http::assertSent(fn (Request $request): bool => $request->method() === 'GET' && $request->url() === $base.'?page=2');
+    Http::assertSent(fn (Request $request): bool => $request->method() === 'DELETE' && $request->url() === $base.'/device-456');
 });

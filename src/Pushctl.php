@@ -11,6 +11,7 @@ use InvalidArgumentException;
 use LogicException;
 use Pushctl\PushctlLaravel\Messages\ApnsChannelStoragePolicy;
 use Pushctl\PushctlLaravel\Messages\ApnsTarget;
+use Pushctl\PushctlLaravel\Messages\ApnsTargetType;
 use Pushctl\PushctlLaravel\Messages\FcmTarget;
 use Pushctl\PushctlLaravel\Messages\LiveActivity;
 use Pushctl\PushctlLaravel\Messages\PushctlMessage;
@@ -18,6 +19,8 @@ use Pushctl\PushctlLaravel\Messages\PushctlMessage;
 final readonly class Pushctl
 {
     private const string APNS_CHANNELS_PATH = '/api/v1/provider-notifications/apns/channels';
+
+    private const string APNS_TARGETS_PATH = '/api/v1/provider-notifications/apns/targets';
 
     public function __construct(
         private Factory $http,
@@ -57,6 +60,29 @@ final readonly class Pushctl
             'recipients' => $target->toArray(),
             'apns' => ['headers' => (object) $headers, 'payload' => (object) $payload],
         ])->throw();
+    }
+
+    public function registerApnsTarget(string $targetId, ApnsTargetType $type, string $identifier): Response
+    {
+        return $this->request()->put(self::APNS_TARGETS_PATH.'/'.rawurlencode($targetId), [
+            'type' => $type->value,
+            'identifier' => $identifier,
+        ])->throw();
+    }
+
+    public function listApnsTargets(int $page = 1): Response
+    {
+        return $this->request()->get(self::APNS_TARGETS_PATH, ['page' => $page])->throw();
+    }
+
+    public function listInstallationApnsTargets(string $installationId, int $page = 1): Response
+    {
+        return $this->request()->get('/api/v1/installations/'.rawurlencode($installationId).'/push-targets', ['page' => $page])->throw();
+    }
+
+    public function deleteApnsTarget(string $targetId): Response
+    {
+        return $this->request()->delete(self::APNS_TARGETS_PATH.'/'.rawurlencode($targetId))->throw();
     }
 
     /** @param array<string, string|int> $headers */

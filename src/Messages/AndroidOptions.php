@@ -6,7 +6,7 @@ namespace Pushctl\PushctlLaravel\Messages;
 
 /**
  * @phpstan-type Person array{name: string, key?: string, uri?: string, bot?: bool, important?: bool, icon?: string}
- * @phpstan-type Style array{type: 'big_text'|'big_picture'|'inbox'|'messaging'|'call'|'progress', title?: string, summary?: string, text?: string, image?: string, lines?: list<string>, person?: Person, conversation_title?: string, group_conversation?: bool, messages?: list<array{text: string, timestamp: int, person?: Person}>, kind?: string, answer_action?: string, decline_action?: string, hang_up_action?: string, is_video?: bool, verification_text?: string, verification_icon?: string}
+ * @phpstan-type Style array{type: 'big_text'|'big_picture'|'inbox'|'messaging'|'call'|'progress', title?: string, summary?: string, text?: string, image?: string, lines?: list<string>, person?: Person, conversation_title?: string, group_conversation?: bool, messages?: list<array{text: string, timestamp: int|string, person?: Person}>, kind?: string, answer_action?: string, decline_action?: string, hang_up_action?: string, is_video?: bool, verification_text?: string, verification_icon?: string, answer_button_color?: string, decline_button_color?: string}
  */
 final readonly class AndroidOptions
 {

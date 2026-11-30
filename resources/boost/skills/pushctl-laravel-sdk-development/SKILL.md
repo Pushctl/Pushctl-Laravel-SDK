@@ -36,6 +36,7 @@ Use this skill when a Laravel application needs to integrate the Pushctl Laravel
 - use the direct client’s `sendFcm` for FCM topics, conditions, installation targets, and dry runs
 - use the direct client’s `sendApns` for registered Apple targets and Live Activity channels, providing native headers and payload
 - use `sendLiveActivity` with `LiveActivity::start`, `update`, or `end` for ActivityKit, and `createApnsChannel` to set up a broadcast channel
+- use `registerApnsTarget` for a capability token your server obtained, and use `listInstallationApnsTargets` for targets registered by the iOS SDK
 
 ## Rules, References, and Templates
 

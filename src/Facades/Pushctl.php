@@ -8,6 +8,7 @@ use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Facade;
 use Pushctl\PushctlLaravel\Messages\ApnsChannelStoragePolicy;
 use Pushctl\PushctlLaravel\Messages\ApnsTarget;
+use Pushctl\PushctlLaravel\Messages\ApnsTargetType;
 use Pushctl\PushctlLaravel\Messages\FcmTarget;
 use Pushctl\PushctlLaravel\Messages\LiveActivity;
 use Pushctl\PushctlLaravel\Messages\PushctlMessage;
@@ -16,6 +17,10 @@ use Pushctl\PushctlLaravel\Messages\PushctlMessage;
  * @method static Response send(PushctlMessage $message, string|array<mixed> $recipients)
  * @method static Response sendFcm(FcmTarget $target, array<string, mixed> $message, bool $validateOnly = false)
  * @method static Response sendApns(ApnsTarget $target, array<string, mixed> $payload, array<string, string|int> $headers = [])
+ * @method static Response registerApnsTarget(string $targetId, ApnsTargetType $type, string $identifier)
+ * @method static Response listApnsTargets(int $page = 1)
+ * @method static Response listInstallationApnsTargets(string $installationId, int $page = 1)
+ * @method static Response deleteApnsTarget(string $targetId)
  * @method static Response sendLiveActivity(ApnsTarget $target, LiveActivity $activity, array<string, string|int> $headers = [])
  * @method static Response createApnsChannel(ApnsChannelStoragePolicy $storagePolicy, ?string $requestId = null)
  * @method static Response listApnsChannels(?string $requestId = null)

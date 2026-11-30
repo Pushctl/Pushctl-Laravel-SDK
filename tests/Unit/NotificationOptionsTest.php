@@ -88,6 +88,22 @@ it('encodes reply fields with system defaults as an object', function () {
     expect(json_encode($button->toArray(), JSON_THROW_ON_ERROR))->toBe('{"id":"reply","text":"Reply","input":{}}');
 });
 
+it('preserves iOS attachment thumbnail options including explicit false and zero', function () {
+    $attachment = new IosAttachment(
+        'https://example.com/preview.mp4',
+        thumbnailHidden: false,
+        thumbnailTime: 0,
+        thumbnailClippingRect: ['x' => 0, 'y' => 0.5, 'width' => 1, 'height' => 0.5],
+    );
+
+    expect($attachment->toArray())->toBe([
+        'url' => 'https://example.com/preview.mp4',
+        'thumbnail_hidden' => false,
+        'thumbnail_time' => 0.0,
+        'thumbnail_clipping_rect' => ['x' => 0, 'y' => 0.5, 'width' => 1, 'height' => 0.5],
+    ]);
+});
+
 it('builds Live Activity starts with native localized alerts and a channel subscription', function () {
     $activity = LiveActivity::start(
         attributesType: 'OrderAttributes',

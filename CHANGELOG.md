@@ -7,6 +7,7 @@
 - Accept native FCM messages and APNs headers and bodies alongside the existing platform overrides.
 - Add direct FCM sends and dry runs for topics, conditions, and installations, plus direct APNs sends to registered targets and Live Activity channels.
 - Add Live Activity start, update, and end payload builders and APNs broadcast channel management.
+- Register, list, and remove server-managed Apple targets and list targets registered by the iOS SDK.
 
 ## [v0.2.0](https://github.com/Pushctl/Pushctl-Laravel-SDK/releases/tag/v0.2.0) - 2026-08-14
 

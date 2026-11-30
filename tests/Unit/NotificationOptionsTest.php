@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Pushctl\PushctlLaravel\Messages\AndroidButtonOptions;
 use Pushctl\PushctlLaravel\Messages\AndroidOptions;
 use Pushctl\PushctlLaravel\Messages\ButtonInput;
 use Pushctl\PushctlLaravel\Messages\IosAlert;
@@ -99,6 +100,24 @@ it('encodes reply fields with system defaults as an object', function () {
     $button = new NotificationButton('reply', 'Reply', input: new ButtonInput);
 
     expect(json_encode($button->toArray(), JSON_THROW_ON_ERROR))->toBe('{"id":"reply","text":"Reply","input":{}}');
+});
+
+it('preserves Android action hints and choice-only input on the wire', function () {
+    $button = new NotificationButton(
+        'reply',
+        'Reply',
+        icon: 'ic_reply',
+        input: new ButtonInput(choices: ['Yes', 'No'], allowFreeFormInput: false, editChoicesBeforeSending: 'disabled'),
+        android: new AndroidButtonOptions(semanticAction: 'reply', allowGeneratedReplies: false, contextual: true),
+    );
+
+    expect($button->toArray())->toBe([
+        'id' => 'reply',
+        'text' => 'Reply',
+        'icon' => 'ic_reply',
+        'input' => ['choices' => ['Yes', 'No'], 'allow_free_form_input' => false, 'edit_choices_before_sending' => 'disabled'],
+        'android' => ['semantic_action' => 'reply', 'allow_generated_replies' => false, 'contextual' => true],
+    ]);
 });
 
 it('preserves iOS attachment thumbnail options including explicit false and zero', function () {

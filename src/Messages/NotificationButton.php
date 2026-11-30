@@ -18,6 +18,7 @@ final readonly class NotificationButton
         public ?ButtonInput $input = null,
         public ?bool $destructive = null,
         public ?bool $authenticationRequired = null,
+        public ?AndroidButtonOptions $android = null,
     ) {
         if (trim($id) === '' || trim($text) === '') {
             throw new InvalidArgumentException('Pushctl notification buttons require an ID and text.');
@@ -32,6 +33,7 @@ final readonly class NotificationButton
     public function toArray(): array
     {
         $input = $this->input?->toArray();
+        $android = $this->android?->toArray();
 
         return array_filter([
             'id' => $this->id,
@@ -42,6 +44,7 @@ final readonly class NotificationButton
             'input' => $input === [] ? new stdClass : $input,
             'destructive' => $this->destructive,
             'authentication_required' => $this->authenticationRequired,
+            'android' => $android === [] ? null : $android,
         ], static fn (mixed $value): bool => $value !== null);
     }
 }

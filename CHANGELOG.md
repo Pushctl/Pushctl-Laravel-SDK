@@ -5,6 +5,7 @@
 - Add typed Android and iOS notification options, action buttons, and inline reply configuration.
 - Add localization, platform targeting, and background-data options to the message builder.
 - Accept native FCM messages and APNs headers and bodies alongside the existing platform overrides.
+- Add direct FCM sends and dry runs for topics, conditions, and installations, plus direct APNs sends to registered targets and Live Activity channels.
 
 ## [v0.2.0](https://github.com/Pushctl/Pushctl-Laravel-SDK/releases/tag/v0.2.0) - 2026-08-14
 

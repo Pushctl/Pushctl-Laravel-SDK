@@ -9,6 +9,8 @@ use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use InvalidArgumentException;
 use LogicException;
+use Pushctl\PushctlLaravel\Messages\ApnsTarget;
+use Pushctl\PushctlLaravel\Messages\FcmTarget;
 use Pushctl\PushctlLaravel\Messages\PushctlMessage;
 
 final readonly class Pushctl
@@ -25,13 +27,35 @@ final readonly class Pushctl
      */
     public function send(PushctlMessage $message, string|array $recipients): Response
     {
-        $response = $this->request($message)
+        $response = $this->request($message->idempotencyKey)
             ->post('/api/v1/notifications', $message->toArray($this->recipients($recipients)));
 
         return $response->throw();
     }
 
-    private function request(PushctlMessage $message): PendingRequest
+    /** @param array<string, mixed> $message */
+    public function sendFcm(FcmTarget $target, array $message, bool $validateOnly = false): Response
+    {
+        return $this->request()->post('/api/v1/provider-notifications/fcm', [
+            'recipients' => $target->toArray(),
+            'fcm' => $message,
+            ...($validateOnly ? ['validate_only' => true] : []),
+        ])->throw();
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @param  array<string, string|int>  $headers
+     */
+    public function sendApns(ApnsTarget $target, array $payload, array $headers = []): Response
+    {
+        return $this->request()->post('/api/v1/provider-notifications/apns', [
+            'recipients' => $target->toArray(),
+            'apns' => ['headers' => (object) $headers, 'payload' => (object) $payload],
+        ])->throw();
+    }
+
+    private function request(?string $idempotencyKey = null): PendingRequest
     {
         if ($this->url === '') {
             throw new LogicException('Pushctl is not configured. Set PUSHCTL_URL in your environment.');
@@ -48,8 +72,8 @@ final readonly class Pushctl
             ->withToken($this->token)
             ->timeout($this->timeout);
 
-        if ($message->idempotencyKey !== null) {
-            $request->withHeader('Idempotency-Key', $message->idempotencyKey);
+        if ($idempotencyKey !== null) {
+            $request->withHeader('Idempotency-Key', $idempotencyKey);
         }
 
         return $request;

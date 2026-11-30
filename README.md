@@ -136,6 +136,40 @@ $message = PushctlMessage::create()
     ->apns(headers: ['apns-priority' => 5], payload: ['aps' => ['badge' => 0]]);
 ```
 
+### Direct provider sends
+
+Use `sendFcm` with `FcmTarget::topic()`, `FcmTarget::condition()`, or `FcmTarget::installation()`. The installation is a Pushctl installation ID. Supply FCM fields in the message and pass the target separately. Use `validateOnly: true` to ask FCM to validate without sending.
+
+```php
+use Pushctl\PushctlLaravel\Messages\FcmTarget;
+use Pushctl\PushctlLaravel\Pushctl;
+
+$response = app(Pushctl::class)->sendFcm(
+    FcmTarget::topic('orders'),
+    ['notification' => ['title' => 'Order ready']],
+    validateOnly: true,
+);
+```
+
+Use `sendApns` with `ApnsTarget::registered()` for a target registered with Pushctl or `ApnsTarget::channel()` for a Live Activity broadcast channel. The registered target ID comes from Pushctl, and the channel ID comes from APNs. Use the APNs payload and headers for the selected target type.
+
+```php
+use Pushctl\PushctlLaravel\Messages\ApnsTarget;
+use Pushctl\PushctlLaravel\Pushctl;
+
+$response = app(Pushctl::class)->sendApns(
+    ApnsTarget::registered($activityTargetId),
+    payload: ['aps' => [
+        'event' => 'update',
+        'timestamp' => time(),
+        'content-state' => ['ready' => true],
+    ]],
+    headers: ['apns-priority' => 5],
+);
+```
+
+Direct sends return the provider acceptance or validation response. Use the regular `send` method for queued notifications and Pushctl per-installation tracking by external user ID.
+
 ## Changelog
 
 Please see [CHANGELOG](CHANGELOG.md) for more information on what has changed recently.

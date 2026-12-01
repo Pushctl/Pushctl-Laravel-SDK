@@ -5,9 +5,8 @@
 - Add typed Android and iOS notification options, action buttons, and inline reply configuration.
 - Add localization, platform targeting, and background-data options to the message builder.
 - Accept native FCM messages and APNs headers and bodies alongside the existing platform overrides.
-- Add direct FCM sends and dry runs for topics, conditions, and installations, plus direct APNs sends to registered targets and Live Activity channels.
-- Add Live Activity start, update, and end payload builders and APNs broadcast channel management.
-- Register, list, and remove server-managed Apple targets and list targets registered by the iOS SDK.
+- Select Firebase for tracked iOS delivery and pass Apple-specific Firebase options in `fcm.apns`.
+- Manage Firebase topic subscriptions for Android and Firebase-enabled iOS installations.
 
 ## [v0.2.0](https://github.com/Pushctl/Pushctl-Laravel-SDK/releases/tag/v0.2.0) - 2026-08-14
 

@@ -9,21 +9,10 @@ use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use InvalidArgumentException;
 use LogicException;
-use Pushctl\PushctlLaravel\Messages\ApnsChannelStoragePolicy;
-use Pushctl\PushctlLaravel\Messages\ApnsTarget;
-use Pushctl\PushctlLaravel\Messages\ApnsTargetType;
-use Pushctl\PushctlLaravel\Messages\FcmTarget;
-use Pushctl\PushctlLaravel\Messages\LiveActivity;
-use Pushctl\PushctlLaravel\Messages\NotificationPlatform;
-use Pushctl\PushctlLaravel\Messages\NowPlayingSession;
 use Pushctl\PushctlLaravel\Messages\PushctlMessage;
 
 final readonly class Pushctl
 {
-    private const string APNS_CHANNELS_PATH = '/api/v1/provider-notifications/apns/channels';
-
-    private const string APNS_TARGETS_PATH = '/api/v1/provider-notifications/apns/targets';
-
     public function __construct(
         private Factory $http,
         private string $url,
@@ -40,17 +29,6 @@ final readonly class Pushctl
             ->post('/api/v1/notifications', $message->toArray($this->recipients($recipients)));
 
         return $response->throw();
-    }
-
-    /** @param array<string, mixed> $message */
-    public function sendFcm(FcmTarget $target, array $message, bool $validateOnly = false, ?NotificationPlatform $fcmPlatform = null): Response
-    {
-        return $this->request()->post('/api/v1/provider-notifications/fcm', [
-            'recipients' => $target->toArray(),
-            'fcm' => $message,
-            ...($validateOnly ? ['validate_only' => true] : []),
-            ...($fcmPlatform === null ? [] : ['fcm_platform' => $fcmPlatform->value]),
-        ])->throw();
     }
 
     public function listFcmTopicSubscriptions(string $installationId, ?int $pageSize = null, ?string $pageToken = null): Response
@@ -85,94 +63,6 @@ final readonly class Pushctl
             'topic' => $topic,
             ...($allowMissing === null ? [] : ['allow_missing' => $allowMissing ? 'true' : 'false']),
         ])->delete($this->fcmTopicSubscriptionsPath($installationId))->throw();
-    }
-
-    /**
-     * @param  array<string, mixed>  $payload
-     * @param  array<string, string|int>  $headers
-     */
-    public function sendApns(ApnsTarget $target, array $payload, array $headers = []): Response
-    {
-        return $this->request()->post('/api/v1/provider-notifications/apns', [
-            'recipients' => $target->toArray(),
-            'apns' => ['headers' => (object) $headers, 'payload' => (object) $payload],
-        ])->throw();
-    }
-
-    public function registerApnsTarget(string $targetId, ApnsTargetType $type, string $identifier, ?string $walletPassTopic = null): Response
-    {
-        return $this->request()->put(self::APNS_TARGETS_PATH.'/'.rawurlencode($targetId), [
-            'type' => $type->value,
-            'identifier' => $identifier,
-            ...($walletPassTopic === null ? [] : ['wallet_pass_topic' => $walletPassTopic]),
-        ])->throw();
-    }
-
-    public function listApnsTargets(int $page = 1): Response
-    {
-        return $this->request()->get(self::APNS_TARGETS_PATH, ['page' => $page])->throw();
-    }
-
-    public function listInstallationApnsTargets(string $installationId, int $page = 1): Response
-    {
-        return $this->request()->get('/api/v1/installations/'.rawurlencode($installationId).'/push-targets', ['page' => $page])->throw();
-    }
-
-    public function deleteApnsTarget(string $targetId): Response
-    {
-        return $this->request()->delete(self::APNS_TARGETS_PATH.'/'.rawurlencode($targetId))->throw();
-    }
-
-    /** @param array<string, string|int> $headers */
-    public function sendLiveActivity(ApnsTarget $target, LiveActivity $activity, array $headers = []): Response
-    {
-        return $this->sendApns($target, $activity->toArray(), ['apns-push-type' => 'liveactivity'] + $headers);
-    }
-
-    /** @param array<string, string|int> $headers */
-    public function sendNowPlaying(ApnsTarget $target, NowPlayingSession $session, array $headers = []): Response
-    {
-        return $this->sendApns($target, $session->toArray(), ['apns-push-type' => 'nowplaying'] + $headers);
-    }
-
-    /** @param array<string, string|int> $headers */
-    public function sendWalletPass(string $registeredTargetId, array $headers = []): Response
-    {
-        return $this->sendApns(ApnsTarget::registered($registeredTargetId), [], $headers);
-    }
-
-    public function createApnsChannel(ApnsChannelStoragePolicy $storagePolicy, ?string $requestId = null): Response
-    {
-        return $this->request()->post(self::APNS_CHANNELS_PATH, [
-            'storage_policy' => $storagePolicy->value,
-            ...($requestId === null ? [] : ['request_id' => $requestId]),
-        ])->throw();
-    }
-
-    public function listApnsChannels(?string $requestId = null): Response
-    {
-        return $this->request()->get(self::APNS_CHANNELS_PATH, $this->channelQuery(null, $requestId))->throw();
-    }
-
-    public function getApnsChannel(string $channelId, ?string $requestId = null): Response
-    {
-        return $this->request()->get(self::APNS_CHANNELS_PATH, $this->channelQuery($channelId, $requestId))->throw();
-    }
-
-    public function deleteApnsChannel(string $channelId, ?string $requestId = null): Response
-    {
-        return $this->request()->withQueryParameters($this->channelQuery($channelId, $requestId))
-            ->delete(self::APNS_CHANNELS_PATH)
-            ->throw();
-    }
-
-    /** @return array{channel_id?: string, request_id?: string} */
-    private function channelQuery(?string $channelId, ?string $requestId): array
-    {
-        return array_filter([
-            'channel_id' => $channelId,
-            'request_id' => $requestId,
-        ], static fn (?string $value): bool => $value !== null);
     }
 
     private function fcmTopicSubscriptionsPath(string $installationId): string

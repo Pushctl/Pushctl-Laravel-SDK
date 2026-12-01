@@ -33,10 +33,9 @@ Use this skill when a Laravel application needs to integrate the Pushctl Laravel
 - use `buttons(new NotificationButton(...))` to add a button with an action ID the receiving app handles
 - use `platforms(NotificationPlatform::Ios)` or `platforms(NotificationPlatform::Android)` for a single-platform send
 - use `background()` for data updates when the receiving app has background handling configured
-- use the direct client’s `sendFcm` for FCM topics, conditions, installation targets, and dry runs
-- use the direct client’s `sendApns` for registered Apple targets and Live Activity channels, providing native headers and payload
-- use `sendLiveActivity` with `LiveActivity::start`, `update`, or `end` for ActivityKit, and `createApnsChannel` to set up a broadcast channel
-- use `registerApnsTarget` for a capability token your server obtained, and use `listInstallationApnsTargets` for targets registered by the iOS SDK
+- use `fcm()` and `apns()` on `PushctlMessage` to supply native provider options for tracked delivery
+- use `iosTransport(IosTransport::Fcm)` when a tracked iOS send should use a linked Firebase registration
+- use `subscribeToFcmTopic`, `unsubscribeFromFcmTopic`, and the other topic methods to manage membership by Pushctl installation ID
 
 ## Rules, References, and Templates
 

@@ -88,7 +88,7 @@ Pushctl supports visible and data-only messages. The builder also provides
 `imageUrl`, `data`, `sound`, `badge`, `androidChannelId`, `iosCategory`, `ios`,
 `android`, and `idempotencyKey` methods.
 
-Messages can also be sent directly:
+Send a tracked notification from application code with the Pushctl client:
 
 ```php
 use Pushctl\PushctlLaravel\Pushctl;
@@ -101,7 +101,7 @@ app(Pushctl::class)->send(
 
 ### Platform options and buttons
 
-Use `androidOptions` and `iosOptions` for settings that apply to a specific platform. The same message builder works in `toPushctl` and with the direct client.
+Use `androidOptions` and `iosOptions` for settings that apply to a specific platform. The same message builder works in `toPushctl` and with the Pushctl client.
 
 ```php
 use Pushctl\PushctlLaravel\Messages\AndroidOptions;
@@ -138,7 +138,7 @@ $message = PushctlMessage::create()
     ->apns(headers: ['apns-priority' => 5], payload: ['aps' => ['badge' => 0]]);
 ```
 
-To route a tracked iOS send through Firebase, select `IosTransport::Fcm` and put the optional Apple-specific Firebase fields in `fcm.apns`. Configure Firebase for the iOS app in Pushctl and register the receiving installation with the native iOS SDK first. Direct APNs is the default.
+To route a tracked iOS send through Firebase, select `IosTransport::Fcm` and put the optional Apple-specific Firebase fields in `fcm.apns`. Configure Firebase for the iOS app in Pushctl and register the receiving installation with the native iOS SDK first. Pushctl uses APNs by default.
 
 ```php
 use Pushctl\PushctlLaravel\Messages\IosTransport;
@@ -149,127 +149,9 @@ $message = PushctlMessage::create('Order ready')
     ->fcm(['apns' => ['fcm_options' => ['analytics_label' => 'ios_orders']]]);
 ```
 
-### Direct provider sends
-
-Use `sendFcm` with `FcmTarget::topic()`, `FcmTarget::condition()`, or `FcmTarget::installation()`. The installation is a Pushctl installation ID. For a topic or condition, pass `fcmPlatform: NotificationPlatform::Ios` to use the configured iOS Firebase project. Supply FCM fields in the message and pass the target separately. Use `validateOnly: true` to ask FCM to validate without sending.
-
-```php
-use Pushctl\PushctlLaravel\Messages\FcmTarget;
-use Pushctl\PushctlLaravel\Pushctl;
-
-$response = app(Pushctl::class)->sendFcm(
-    FcmTarget::topic('orders'),
-    ['notification' => ['title' => 'Order ready']],
-    validateOnly: true,
-);
-```
+### Firebase topic subscriptions
 
 Manage topic membership for an active Android or Firebase-enabled iOS installation with its Pushctl installation ID and a server token with `notifications:send`. Use `subscribeToFcmTopic` to create a subscription and `unsubscribeFromFcmTopic` to remove it. Use `getFcmTopicSubscription` for one membership and `listFcmTopicSubscriptions` for a page. Pass the returned `data.next_page_token` as `pageToken` for the next page. To ensure a subscription exists when retrying, use `updateFcmTopicSubscription($installationId, $topic, allowMissing: true)`. The Firebase service account needs permissions for the matching [FCM topic subscription operation](https://firebase.google.com/docs/reference/fcm/fcmtopics/rest/v1/projects.registrations.topicSubscriptions).
-
-Use `sendApns` with `ApnsTarget::installation()` to send a native APNs alert or background update to a registered iOS installation. Supply the Pushctl installation ID. Pushctl uses the installation's APNs token and the application's configured APNs environment.
-
-```php
-use Pushctl\PushctlLaravel\Messages\ApnsTarget;
-use Pushctl\PushctlLaravel\Pushctl;
-
-$response = app(Pushctl::class)->sendApns(
-    ApnsTarget::installation($iosInstallationId),
-    payload: [
-        'aps' => [
-            'alert' => ['title' => 'Order ready', 'body' => 'Show your order number at the counter.'],
-            'category' => 'ORDER_READY',
-        ],
-        'order_id' => '123',
-    ],
-    headers: ['apns-priority' => 10],
-);
-```
-
-If the receiving app registers a matching `UNNotificationCategory`, the optional `aps.category` displays the actions for that category. [Apple remote notification payload](https://developer.apple.com/documentation/usernotifications/generating-a-remote-notification)
-
-For specialized Apple pushes, use `ApnsTarget::registered()` with a Pushctl target ID or `ApnsTarget::channel()` with an APNs Live Activity broadcast channel ID. Use the APNs payload and headers for the selected target type.
-
-```php
-use Pushctl\PushctlLaravel\Messages\ApnsTarget;
-use Pushctl\PushctlLaravel\Pushctl;
-
-$response = app(Pushctl::class)->sendApns(
-    ApnsTarget::registered($activityTargetId),
-    payload: ['aps' => [
-        'event' => 'update',
-        'timestamp' => time(),
-        'content-state' => ['ready' => true],
-    ]],
-    headers: ['apns-priority' => 5],
-);
-```
-
-Direct sends return the provider acceptance or validation response. Use the regular `send` method for queued notifications and Pushctl per-installation tracking by external user ID.
-
-Use `registerApnsTarget($targetId, ApnsTargetType::Mdm, $identifier)` when your server obtains a token directly, such as through MDM enrollment. Reuse the same `$targetId` to rotate a token and save the returned `data.id` for `ApnsTarget::registered()`. Use `listApnsTargets` and `deleteApnsTarget` to manage these registrations. Use `listInstallationApnsTargets` with `installations:read` to look up targets registered by the iOS SDK.
-
-### Live Activities
-
-Use `LiveActivity::start`, `LiveActivity::update`, or `LiveActivity::end` to build an ActivityKit payload. Start sends require the registered push-to-start target. Updates and endings can use a registered activity target or an Apple broadcast channel. Activity attributes and content state must match the types declared by the receiving iOS app.
-
-```php
-use Pushctl\PushctlLaravel\Messages\ApnsChannelStoragePolicy;
-use Pushctl\PushctlLaravel\Messages\ApnsTarget;
-use Pushctl\PushctlLaravel\Messages\LiveActivity;
-use Pushctl\PushctlLaravel\Pushctl;
-
-$pushctl = app(Pushctl::class);
-$channel = $pushctl->createApnsChannel(ApnsChannelStoragePolicy::MostRecentMessage);
-$channelId = $channel->json('data.channel_id');
-
-// Send once the iOS app has subscribed the activity to this channel.
-$pushctl->sendLiveActivity(
-    ApnsTarget::channel($channelId),
-    LiveActivity::update(['ready' => true]),
-    headers: ['apns-priority' => 5, 'apns-expiration' => time() + 300],
-);
-```
-
-Use `listApnsChannels`, `getApnsChannel`, and `deleteApnsChannel` to manage Apple channels. Channel creation and broadcast depend on the app’s APNs broadcast capability and OS support. [Apple ActivityKit push documentation](https://developer.apple.com/documentation/activitykit/starting-and-updating-live-activities-with-activitykit-push-notifications)
-
-### Now Playing remote sessions
-
-Use `sendNowPlaying` with `NowPlayingSession::start`, `update`, or `end` for an app with Apple's Remote Media Session Extension on iOS 27, iPadOS 27, or Mac Catalyst 27. Register the framework's push-to-start token as `ApnsTargetType::NowPlayingStart` and the session token as `ApnsTargetType::NowPlayingUpdate`. Use the update target for both updates and endings. Start and update attributes must match your app's session attributes type and include its string `id`. [Apple Now Playing remote sessions](https://developer.apple.com/documentation/nowplaying/publishing-remote-media-sessions)
-
-```php
-use Pushctl\PushctlLaravel\Messages\ApnsEnvironment;
-use Pushctl\PushctlLaravel\Messages\ApnsTarget;
-use Pushctl\PushctlLaravel\Messages\NowPlayingSession;
-use Pushctl\PushctlLaravel\Pushctl;
-
-app(Pushctl::class)->sendNowPlaying(
-    ApnsTarget::registered($updateTargetId, environment: ApnsEnvironment::Production),
-    NowPlayingSession::end('session-123'),
-);
-```
-
-Set `ApnsEnvironment::Production` for a production Now Playing token when your Pushctl app defaults to the sandbox. Apple documents that iOS and iPadOS 27 currently provision production tokens for these sessions even with a development entitlement. [Apple iOS and iPadOS 27 release notes](https://developer.apple.com/documentation/ios-ipados-release-notes/ios-ipados-27-release-notes)
-
-### Apple Wallet passes
-
-Upload the matching Pass Type ID certificate and PEM private key in your Pushctl application settings. Register the push token that Wallet sends your pass web service as a server-managed target. Use a stable target key so you can rotate the token on the same registration. [Apple Wallet pass updates](https://developer.apple.com/documentation/walletpasses/adding-a-web-service-to-update-passes)
-
-```php
-use Pushctl\PushctlLaravel\Messages\ApnsTargetType;
-use Pushctl\PushctlLaravel\Pushctl;
-
-$pushctl = app(Pushctl::class);
-$target = $pushctl->registerApnsTarget(
-    $stableRegistrationKey,
-    ApnsTargetType::WalletPass,
-    $walletPushToken,
-    walletPassTopic: 'pass.com.example.membership',
-);
-
-$pushctl->sendWalletPass($target->json('data.id'));
-```
-
-Pushctl sends an empty JSON object to production APNs using the pass certificate. Wallet uses your web service to fetch and display the signed update.
 
 ## Changelog
 

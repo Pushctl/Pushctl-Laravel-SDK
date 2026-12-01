@@ -9,10 +9,8 @@ use Pushctl\PushctlLaravel\Messages\IosAlert;
 use Pushctl\PushctlLaravel\Messages\IosAttachment;
 use Pushctl\PushctlLaravel\Messages\IosCriticalSound;
 use Pushctl\PushctlLaravel\Messages\IosOptions;
-use Pushctl\PushctlLaravel\Messages\LiveActivity;
 use Pushctl\PushctlLaravel\Messages\NotificationButton;
 use Pushctl\PushctlLaravel\Messages\NotificationPlatform;
-use Pushctl\PushctlLaravel\Messages\NowPlayingSession;
 use Pushctl\PushctlLaravel\Messages\PushctlMessage;
 
 it('serializes typed platform options, localized messages, and notification buttons without losing zero and false', function () {
@@ -146,60 +144,4 @@ it('preserves iOS attachment thumbnail options including explicit false and zero
         'thumbnail_time' => 0.0,
         'thumbnail_clipping_rect' => ['x' => 0, 'y' => 0.5, 'width' => 1, 'height' => 0.5],
     ]);
-});
-
-it('builds Live Activity starts with native localized alerts and a channel subscription', function () {
-    $activity = LiveActivity::start(
-        attributesType: 'OrderAttributes',
-        attributes: ['orderId' => '123'],
-        contentState: ['ready' => false],
-        alert: ['title' => ['loc-key' => 'ORDER_TITLE', 'loc-args' => ['123']]],
-        timestamp: 1_800_000_000,
-        relevanceScore: 0,
-        inputPushChannel: 'a/b+c==',
-    );
-
-    expect(json_decode(json_encode($activity->toArray(), JSON_THROW_ON_ERROR), true, flags: JSON_THROW_ON_ERROR))->toBe(['aps' => [
-        'timestamp' => 1_800_000_000,
-        'event' => 'start',
-        'content-state' => ['ready' => false],
-        'alert' => ['title' => ['loc-key' => 'ORDER_TITLE', 'loc-args' => ['123']]],
-        'relevance-score' => 0,
-        'attributes-type' => 'OrderAttributes',
-        'attributes' => ['orderId' => '123'],
-        'input-push-channel' => 'a/b+c==',
-    ]]);
-});
-
-it('builds Live Activity endings and rejects conflicting start options', function () {
-    $activity = LiveActivity::end(['ready' => true], timestamp: 1_800_000_000, dismissalDate: 0);
-
-    expect(json_decode(json_encode($activity->toArray(), JSON_THROW_ON_ERROR), true, flags: JSON_THROW_ON_ERROR))->toBe(['aps' => [
-        'timestamp' => 1_800_000_000,
-        'event' => 'end',
-        'content-state' => ['ready' => true],
-        'dismissal-date' => 0,
-    ]]);
-
-    expect(fn (): LiveActivity => LiveActivity::start('OrderAttributes', [], [], ['title' => 'Order'], inputPushToken: true, inputPushChannel: 'a/b+c=='))
-        ->toThrow(InvalidArgumentException::class);
-});
-
-it('preserves app-defined Now Playing attributes for starts and updates', function () {
-    $attributes = ['id' => 'session-1', 'track' => ['title' => 'Overture'], 'isPlaying' => false];
-
-    expect(NowPlayingSession::start($attributes, timestamp: 1_800_000_000)->toArray())->toBe(['aps' => [
-        'event' => 'start',
-        'timestamp' => 1_800_000_000,
-        'attributes' => $attributes,
-    ]])->and(NowPlayingSession::update($attributes, timestamp: 1_800_000_010)->toArray())->toBe(['aps' => [
-        'event' => 'update',
-        'timestamp' => 1_800_000_010,
-        'attributes' => $attributes,
-    ]]);
-});
-
-it('requires a string session ID for a Now Playing payload', function () {
-    expect(fn (): NowPlayingSession => NowPlayingSession::start(['track' => 'Overture']))
-        ->toThrow(InvalidArgumentException::class, 'Now Playing attributes require a session ID.');
 });

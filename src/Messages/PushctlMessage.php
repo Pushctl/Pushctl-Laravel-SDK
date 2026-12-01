@@ -77,26 +77,22 @@ final class PushctlMessage
             throw new InvalidArgumentException('Pushctl TTL must be between 0 and 2419200 seconds.');
         }
 
-        return $this->option('ttl', $seconds);
+        return $this->option(NotificationOption::Ttl, $seconds);
     }
 
-    public function priority(string $priority): self
+    public function priority(NotificationPriority $priority): self
     {
-        if (! in_array($priority, ['normal', 'high'], true)) {
-            throw new InvalidArgumentException('Pushctl priority must be normal or high.');
-        }
-
-        return $this->option('priority', $priority);
+        return $this->option(NotificationOption::Priority, $priority->value);
     }
 
     public function collapseId(string $collapseId): self
     {
-        return $this->option('collapse_id', $collapseId);
+        return $this->option(NotificationOption::CollapseId, $collapseId);
     }
 
     public function sound(string $sound): self
     {
-        return $this->option('sound', $sound);
+        return $this->option(NotificationOption::Sound, $sound);
     }
 
     public function badge(int $badge): self
@@ -105,37 +101,37 @@ final class PushctlMessage
             throw new InvalidArgumentException('Pushctl badge must be zero or greater.');
         }
 
-        return $this->option('badge', $badge);
+        return $this->option(NotificationOption::Badge, $badge);
     }
 
     public function androidChannelId(string $channelId): self
     {
-        return $this->option('android_channel_id', $channelId);
+        return $this->option(NotificationOption::AndroidChannelId, $channelId);
     }
 
     public function iosCategory(string $category): self
     {
-        return $this->option('ios_category', $category);
+        return $this->option(NotificationOption::IosCategory, $category);
     }
 
     public function androidOptions(AndroidOptions $options): self
     {
-        return $this->option('android', $options->toArray());
+        return $this->option(NotificationOption::Android, $options->toArray());
     }
 
     public function iosOptions(IosOptions $options): self
     {
-        return $this->option('ios', $options->toArray());
+        return $this->option(NotificationOption::Ios, $options->toArray());
     }
 
     public function iosTransport(IosTransport $transport): self
     {
-        return $this->option('ios_transport', $transport->value);
+        return $this->option(NotificationOption::IosTransport, $transport->value);
     }
 
     public function buttons(NotificationButton ...$buttons): self
     {
-        return $this->option('buttons', array_map(
+        return $this->option(NotificationOption::Buttons, array_map(
             static fn (NotificationButton $button): array => $button->toArray(),
             array_values($buttons),
         ));
@@ -143,7 +139,7 @@ final class PushctlMessage
 
     public function background(bool $enabled = true): self
     {
-        return $this->option('background', $enabled);
+        return $this->option(NotificationOption::Background, $enabled);
     }
 
     public function platforms(NotificationPlatform ...$platforms): self
@@ -152,7 +148,7 @@ final class PushctlMessage
             throw new InvalidArgumentException('At least one Pushctl platform is required.');
         }
 
-        return $this->option('platforms', array_values(array_unique(array_map(
+        return $this->option(NotificationOption::Platforms, array_values(array_unique(array_map(
             static fn (NotificationPlatform $platform): string => $platform->value,
             $platforms,
         ))));
@@ -164,7 +160,7 @@ final class PushctlMessage
      */
     public function localization(array $title = [], array $body = [], ?string $defaultLocale = null): self
     {
-        return $this->option('localization', [
+        return $this->option(NotificationOption::Localization, [
             ...($title === [] ? [] : ['title' => $title]),
             ...($body === [] ? [] : ['body' => $body]),
             ...($defaultLocale === null ? [] : ['default_locale' => $defaultLocale]),
@@ -174,25 +170,25 @@ final class PushctlMessage
     /** @param array<string, mixed> $message */
     public function fcm(array $message): self
     {
-        return $this->option('fcm', $message);
+        return $this->option(NotificationOption::Fcm, NotificationPayloadValues::encode($message, fcmHeaders: true));
     }
 
     /**
-     * @param  array<string, string|int>  $headers
+     * @param  array<string, string|int|ApnsPriority|ApnsPushType>  $headers
      * @param  array<string, mixed>  $payload
      */
     public function apns(array $headers = [], array $payload = []): self
     {
-        return $this->option('apns', [
-            ...($headers === [] ? [] : ['headers' => $headers]),
-            ...($payload === [] ? [] : ['payload' => $payload]),
+        return $this->option(NotificationOption::Apns, [
+            ...($headers === [] ? [] : ['headers' => NotificationPayloadValues::encode($headers)]),
+            ...($payload === [] ? [] : ['payload' => NotificationPayloadValues::encode($payload)]),
         ]);
     }
 
     /** @param array<string, mixed> $overrides */
     public function ios(array $overrides): self
     {
-        $this->options['platform_overrides']['ios'] = $overrides;
+        $this->options['platform_overrides']['ios'] = NotificationPayloadValues::encode($overrides);
 
         return $this;
     }
@@ -200,7 +196,7 @@ final class PushctlMessage
     /** @param array<string, mixed> $overrides */
     public function android(array $overrides): self
     {
-        $this->options['platform_overrides']['android'] = $overrides;
+        $this->options['platform_overrides']['android'] = NotificationPayloadValues::encode($overrides);
 
         return $this;
     }
@@ -236,10 +232,9 @@ final class PushctlMessage
         ];
     }
 
-    /** @param 'ttl'|'priority'|'collapse_id'|'sound'|'badge'|'android_channel_id'|'ios_category'|'android'|'ios'|'ios_transport'|'buttons'|'background'|'platforms'|'localization'|'fcm'|'apns' $key */
-    private function option(string $key, mixed $value): self
+    private function option(NotificationOption $key, mixed $value): self
     {
-        $this->options[$key] = $value;
+        $this->options[$key->value] = $value;
 
         return $this;
     }

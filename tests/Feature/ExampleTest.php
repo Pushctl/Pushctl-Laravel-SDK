@@ -8,6 +8,7 @@ use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification as NotificationFacade;
 use Pushctl\PushctlLaravel\Channels\PushctlChannel;
+use Pushctl\PushctlLaravel\Messages\NotificationPriority;
 use Pushctl\PushctlLaravel\Messages\PushctlMessage;
 use Pushctl\PushctlLaravel\Pushctl;
 
@@ -50,7 +51,7 @@ it('sends Laravel notifications through Pushctl', function () {
                     ->imageUrl('https://example.com/order.png')
                     ->with('order_id', '8392')
                     ->ttl(3600)
-                    ->priority('high')
+                    ->priority(NotificationPriority::High)
                     ->collapseId('order-8392')
                     ->idempotencyKey('order-8392-ready');
             }

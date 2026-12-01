@@ -48,6 +48,7 @@ from `toPushctl`:
 
 ```php
 use Pushctl\PushctlLaravel\Channels\PushctlChannel;
+use Pushctl\PushctlLaravel\Messages\NotificationPriority;
 use Pushctl\PushctlLaravel\Messages\PushctlMessage;
 use Illuminate\Notifications\Notification;
 
@@ -66,7 +67,7 @@ final class OrderReady extends Notification
             ->actionUrl("myapp://orders/{$this->order->id}")
             ->with('order_id', $this->order->id)
             ->ttl(3600)
-            ->priority('high')
+            ->priority(NotificationPriority::High)
             ->collapseId("order-{$this->order->id}");
     }
 }
@@ -106,8 +107,10 @@ Use `androidOptions` and `iosOptions` for settings that apply to a specific plat
 ```php
 use Pushctl\PushctlLaravel\Messages\AndroidOptions;
 use Pushctl\PushctlLaravel\Messages\IosAlert;
+use Pushctl\PushctlLaravel\Messages\IosInterruptionLevel;
 use Pushctl\PushctlLaravel\Messages\IosOptions;
 use Pushctl\PushctlLaravel\Messages\NotificationButton;
+use Pushctl\PushctlLaravel\Messages\NotificationButtonBehavior;
 use Pushctl\PushctlLaravel\Messages\NotificationPlatform;
 use Pushctl\PushctlLaravel\Messages\PushctlMessage;
 
@@ -119,23 +122,30 @@ $message = PushctlMessage::create('Order ready', 'Your order is ready for collec
         alert: new IosAlert(subtitle: 'Collect at the front desk'),
         category: 'ORDER_READY',
         threadId: 'order-8392',
+        interruptionLevel: IosInterruptionLevel::Active,
     ))
-    ->buttons(new NotificationButton('view_order', 'View order', url: 'myapp://orders/8392'));
+    ->buttons(new NotificationButton('view_order', 'View order', url: 'myapp://orders/8392', behavior: NotificationButtonBehavior::Open));
 ```
 
 - Android options cover app resources and localization, notification channels, replacement, visibility, groups, sounds, vibration, lights, styles, and progress. The receiving app controls native features that depend on local resources and settings.
-- For a receiving app with the opt-in Android adapter, use `AndroidOptions(style: ['type' => 'metric', 'metrics' => [...]], semanticText: [...])` for Android 17 metrics and semantic text, or use `type: progress` with `points` and `segments` for Android 16 progress templates. Include title and body content for older receivers.
+- For a receiving app with the opt-in Android adapter, use `AndroidNotificationStyle::Metric` as `style['type']` with `metrics` for Android 17 metrics, or use `AndroidNotificationStyle::Progress` with `points` and `segments` for Android 16 progress templates. Include title and body content for older receivers.
 - iOS options cover the APNs alert, badge, sound, category, thread, interruption level, relevance score, Focus filter, and attachments. Use `IosAttachment` to configure optional thumbnail visibility, timing, and clipping. Use `IosCriticalSound` when the receiving app supports Critical Alerts. A badge of `0` clears the badge.
-- `buttons` applies the same button definitions to both platforms. Set `buttons` on `AndroidOptions` or `IosOptions` to override that list for one platform. The receiving app handles the action ID. Set `input` to a `ButtonInput` for inline replies and use `behavior: 'background'` for native background actions. iOS action categories and rich media require the corresponding receiving SDK setup.
-- For Android buttons, use `android: new AndroidButtonOptions(semanticAction: 'reply', allowGeneratedReplies: false)` to customize the action. Use `new ButtonInput(choices: ['On my way', 'Running late'], allowFreeFormInput: false)` to offer preset replies only. Apps with the optional Android 17 native styles adapter can also use `emphasisHint` and `styleHint`.
+- `buttons` applies the same button definitions to both platforms. Set `buttons` on `AndroidOptions` or `IosOptions` to override that list for one platform. The receiving app handles the action ID. Set `input` to a `ButtonInput` for inline replies and use `NotificationButtonBehavior::Background` for native background actions. iOS action categories and rich media require the corresponding receiving SDK setup.
+- For Android buttons, use `android: new AndroidButtonOptions(semanticAction: AndroidSemanticAction::Reply, allowGeneratedReplies: false)` to customize the action. Use `new ButtonInput(choices: ['On my way', 'Running late'], allowFreeFormInput: false)` to offer preset replies only. Apps with the optional Android 17 native styles adapter can also use the `AndroidActionEmphasisHint` and `AndroidActionStyleHint` enums.
 - Use `platforms(NotificationPlatform::Ios)` or `platforms(NotificationPlatform::Android)` to restrict a send. Use `background()` for data updates intended for a receiving app with background handling configured.
 
 Use `fcm` for FCM HTTP v1 message fields and `apns` for a native APNs body and headers. Fields such as FCM notification delegation apply only when FCM handles presentation. The existing `android` and `ios` methods still use the original platform override format.
 
+Import the option enums from `Pushctl\PushctlLaravel\Messages`. Use `FcmPriority` and `FcmNotificationProxy` for native Firebase values and `ApnsPushType` and `ApnsPriority` for Apple headers. The SDK serializes each case to its provider value.
+
 ```php
+use Pushctl\PushctlLaravel\Messages\ApnsPriority;
+use Pushctl\PushctlLaravel\Messages\NotificationPlatform;
+use Pushctl\PushctlLaravel\Messages\PushctlMessage;
+
 $message = PushctlMessage::create()
     ->platforms(NotificationPlatform::Ios)
-    ->apns(headers: ['apns-priority' => 5], payload: ['aps' => ['badge' => 0]]);
+    ->apns(headers: ['apns-priority' => ApnsPriority::Normal], payload: ['aps' => ['badge' => 0]]);
 ```
 
 To route a tracked iOS send through Firebase, select `IosTransport::Fcm` and put the optional Apple-specific Firebase fields in `fcm.apns`. Configure Firebase for the iOS app in Pushctl and register the receiving installation with the native iOS SDK first. Pushctl uses APNs by default.

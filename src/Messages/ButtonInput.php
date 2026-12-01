@@ -8,14 +8,13 @@ final readonly class ButtonInput
 {
     /**
      * @param  list<string>|null  $choices
-     * @param  'auto'|'disabled'|'enabled'|null  $editChoicesBeforeSending
      */
     public function __construct(
         public ?string $placeholder = null,
         public ?string $buttonText = null,
         public ?array $choices = null,
         public ?bool $allowFreeFormInput = null,
-        public ?string $editChoicesBeforeSending = null,
+        public ?EditChoicesBeforeSending $editChoicesBeforeSending = null,
     ) {}
 
     /** @return array{placeholder?: string, button_text?: string, choices?: list<string>, allow_free_form_input?: bool, edit_choices_before_sending?: string} */
@@ -26,7 +25,7 @@ final readonly class ButtonInput
             'button_text' => $this->buttonText,
             'choices' => $this->choices,
             'allow_free_form_input' => $this->allowFreeFormInput,
-            'edit_choices_before_sending' => $this->editChoicesBeforeSending,
+            'edit_choices_before_sending' => $this->editChoicesBeforeSending?->value,
         ], static fn (string|array|bool|null $value): bool => $value !== null);
     }
 }

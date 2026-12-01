@@ -9,7 +9,7 @@ use InvalidArgumentException;
 final readonly class IosOptions
 {
     /**
-     * @param  array<string, string|int>  $headers
+     * @param  array<string, string|int|ApnsPriority|ApnsPushType>  $headers
      * @param  list<IosAttachment>|null  $attachments
      * @param  list<NotificationButton>|null  $buttons
      */
@@ -22,7 +22,7 @@ final readonly class IosOptions
         public ?bool $contentAvailable = null,
         public ?bool $mutableContent = null,
         public ?string $targetContentId = null,
-        public ?string $interruptionLevel = null,
+        public ?IosInterruptionLevel $interruptionLevel = null,
         public ?float $relevanceScore = null,
         public ?string $filterCriteria = null,
         public array $headers = [],
@@ -50,14 +50,14 @@ final readonly class IosOptions
             'content-available' => $this->contentAvailable === null ? null : (int) $this->contentAvailable,
             'mutable-content' => $this->mutableContent === null ? null : (int) $this->mutableContent,
             'target-content-id' => $this->targetContentId,
-            'interruption-level' => $this->interruptionLevel,
+            'interruption-level' => $this->interruptionLevel?->value,
             'relevance-score' => $this->relevanceScore,
             'filter-criteria' => $this->filterCriteria,
         ], static fn (mixed $value): bool => $value !== null);
 
         return [
             ...($aps === [] ? [] : ['aps' => $aps]),
-            ...($this->headers === [] ? [] : ['headers' => $this->headers]),
+            ...($this->headers === [] ? [] : ['headers' => NotificationPayloadValues::encode($this->headers)]),
             ...($this->attachments === null ? [] : ['attachments' => array_map(
                 static fn (IosAttachment $attachment): array => $attachment->toArray(),
                 $this->attachments,

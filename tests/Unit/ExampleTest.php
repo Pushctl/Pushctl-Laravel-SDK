@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Pushctl\PushctlLaravel\Messages\NotificationPriority;
 use Pushctl\PushctlLaravel\Messages\PushctlMessage;
 
 it('builds the complete Pushctl API payload', function () {
@@ -13,7 +14,7 @@ it('builds the complete Pushctl API payload', function () {
         ->data(['order_id' => 8392])
         ->with('source', 'checkout')
         ->ttl(3600)
-        ->priority('normal')
+        ->priority(NotificationPriority::Normal)
         ->collapseId('order-8392')
         ->sound('default')
         ->badge(3)
@@ -55,6 +56,5 @@ it('rejects invalid message options', function (Closure $callback, string $messa
 })->with([
     'negative ttl' => [fn (): PushctlMessage => PushctlMessage::create()->ttl(-1), 'Pushctl TTL'],
     'oversized ttl' => [fn (): PushctlMessage => PushctlMessage::create()->ttl(2_419_201), 'Pushctl TTL'],
-    'unknown priority' => [fn (): PushctlMessage => PushctlMessage::create()->priority('urgent'), 'Pushctl priority'],
     'negative badge' => [fn (): PushctlMessage => PushctlMessage::create()->badge(-1), 'Pushctl badge'],
 ]);

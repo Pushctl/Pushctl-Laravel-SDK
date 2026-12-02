@@ -4,238 +4,103 @@ declare(strict_types=1);
 
 namespace Pushctl\PushctlLaravel\Messages;
 
-use InvalidArgumentException;
+use Illuminate\Contracts\Support\Arrayable;
+use Illuminate\Support\Traits\Conditionable;
+use Illuminate\Support\Traits\Macroable;
+use Pushctl\PushctlLaravel\Messages\Concerns\HasAppearance;
+use Pushctl\PushctlLaravel\Messages\Concerns\HasButtons;
+use Pushctl\PushctlLaravel\Messages\Concerns\HasContent;
+use Pushctl\PushctlLaravel\Messages\Concerns\HasDeliveryOptions;
+use Pushctl\PushctlLaravel\Messages\Concerns\HasLiveUpdates;
+use Pushctl\PushctlLaravel\Messages\Concerns\HasPlatformOptions;
+use Pushctl\PushctlLaravel\Messages\Concerns\HasProviderPayloads;
+use Pushctl\PushctlLaravel\Support\Payload;
 
-final class PushctlMessage
+/**
+ * A Pushctl push notification for Android and iOS.
+ *
+ * @implements Arrayable<string, array<array-key, mixed>>
+ */
+final class PushctlMessage implements Arrayable
 {
-    /** @var array<string, mixed> */
+    use Conditionable;
+    use HasAppearance;
+    use HasButtons;
+    use HasContent;
+    use HasDeliveryOptions;
+    use HasLiveUpdates;
+    use HasPlatformOptions;
+    use HasProviderPayloads;
+    use Macroable;
+
+    /** @var array{title?: string|null, body?: string|null, image_url?: string|null, action_url?: string|null} */
+    private array $notification = [];
+
+    /** @var array<array-key, mixed> */
     private array $data = [];
 
-    /** @var array{platform_overrides?: array{ios?: array<string, mixed>, android?: array<string, mixed>}, ...<string, mixed>} */
+    /** @var array<array-key, mixed> */
     private array $options = [];
 
-    public ?string $idempotencyKey = null;
+    private ?string $idempotencyKey = null;
 
-    private function __construct(
-        private ?string $title = null,
-        private ?string $body = null,
-        private ?string $imageUrl = null,
-        private ?string $actionUrl = null,
-    ) {}
+    public function __construct(?string $title = null, ?string $body = null)
+    {
+        $this->title($title)->body($body);
+    }
 
+    /**
+     * Create a visible notification.
+     */
     public static function create(?string $title = null, ?string $body = null): self
     {
         return new self($title, $body);
     }
 
-    public function title(?string $title): self
-    {
-        $this->title = $title;
-
-        return $this;
-    }
-
-    public function body(?string $body): self
-    {
-        $this->body = $body;
-
-        return $this;
-    }
-
-    public function imageUrl(?string $imageUrl): self
-    {
-        $this->imageUrl = $imageUrl;
-
-        return $this;
-    }
-
-    public function actionUrl(?string $actionUrl): self
-    {
-        $this->actionUrl = $actionUrl;
-
-        return $this;
-    }
-
-    /** @param array<string, mixed> $data */
-    public function data(array $data): self
-    {
-        $this->data = $data;
-
-        return $this;
-    }
-
-    public function with(string $key, mixed $value): self
-    {
-        $this->data[$key] = $value;
-
-        return $this;
-    }
-
-    public function ttl(int $seconds): self
-    {
-        if ($seconds < 0 || $seconds > 2_419_200) {
-            throw new InvalidArgumentException('Pushctl TTL must be between 0 and 2419200 seconds.');
-        }
-
-        return $this->option(NotificationOption::Ttl, $seconds);
-    }
-
-    public function priority(NotificationPriority $priority): self
-    {
-        return $this->option(NotificationOption::Priority, $priority->value);
-    }
-
-    public function collapseId(string $collapseId): self
-    {
-        return $this->option(NotificationOption::CollapseId, $collapseId);
-    }
-
-    public function sound(string $sound): self
-    {
-        return $this->option(NotificationOption::Sound, $sound);
-    }
-
-    public function badge(int $badge): self
-    {
-        if ($badge < 0) {
-            throw new InvalidArgumentException('Pushctl badge must be zero or greater.');
-        }
-
-        return $this->option(NotificationOption::Badge, $badge);
-    }
-
-    public function androidChannelId(string $channelId): self
-    {
-        return $this->option(NotificationOption::AndroidChannelId, $channelId);
-    }
-
-    public function iosCategory(string $category): self
-    {
-        return $this->option(NotificationOption::IosCategory, $category);
-    }
-
-    public function androidOptions(AndroidOptions $options): self
-    {
-        return $this->option(NotificationOption::Android, $options->toArray());
-    }
-
-    public function iosOptions(IosOptions $options): self
-    {
-        return $this->option(NotificationOption::Ios, $options->toArray());
-    }
-
-    public function iosTransport(IosTransport $transport): self
-    {
-        return $this->option(NotificationOption::IosTransport, $transport->value);
-    }
-
-    public function buttons(NotificationButton ...$buttons): self
-    {
-        return $this->option(NotificationOption::Buttons, array_map(
-            static fn (NotificationButton $button): array => $button->toArray(),
-            array_values($buttons),
-        ));
-    }
-
-    public function background(bool $enabled = true): self
-    {
-        return $this->option(NotificationOption::Background, $enabled);
-    }
-
-    public function platforms(NotificationPlatform ...$platforms): self
-    {
-        if ($platforms === []) {
-            throw new InvalidArgumentException('At least one Pushctl platform is required.');
-        }
-
-        return $this->option(NotificationOption::Platforms, array_values(array_unique(array_map(
-            static fn (NotificationPlatform $platform): string => $platform->value,
-            $platforms,
-        ))));
-    }
-
     /**
-     * @param  array<string, string>  $title
-     * @param  array<string, string>  $body
+     * Create a background data message that does not show a notification.
+     *
+     * @param  array<string, mixed>  $data
      */
-    public function localization(array $title = [], array $body = [], ?string $defaultLocale = null): self
+    public static function silent(array $data = []): self
     {
-        return $this->option(NotificationOption::Localization, [
-            ...($title === [] ? [] : ['title' => $title]),
-            ...($body === [] ? [] : ['body' => $body]),
-            ...($defaultLocale === null ? [] : ['default_locale' => $defaultLocale]),
-        ]);
-    }
-
-    /** @param array<string, mixed> $message */
-    public function fcm(array $message): self
-    {
-        return $this->option(NotificationOption::Fcm, NotificationPayloadValues::encode($message, fcmHeaders: true));
+        return (new self)->data($data)->background();
     }
 
     /**
-     * @param  array<string, string|int|ApnsPriority|ApnsPushType>  $headers
-     * @param  array<string, mixed>  $payload
+     * Set any notification option using "dot" notation. A null value removes the option.
+     *
+     * Use this for API options that do not have a dedicated method yet.
      */
-    public function apns(array $headers = [], array $payload = []): self
+    public function option(string $key, mixed $value): static
     {
-        return $this->option(NotificationOption::Apns, [
-            ...($headers === [] ? [] : ['headers' => NotificationPayloadValues::encode($headers)]),
-            ...($payload === [] ? [] : ['payload' => NotificationPayloadValues::encode($payload)]),
-        ]);
-    }
-
-    /** @param array<string, mixed> $overrides */
-    public function ios(array $overrides): self
-    {
-        $this->options['platform_overrides']['ios'] = NotificationPayloadValues::encode($overrides);
-
-        return $this;
-    }
-
-    /** @param array<string, mixed> $overrides */
-    public function android(array $overrides): self
-    {
-        $this->options['platform_overrides']['android'] = NotificationPayloadValues::encode($overrides);
-
-        return $this;
-    }
-
-    public function idempotencyKey(?string $idempotencyKey): self
-    {
-        $this->idempotencyKey = $idempotencyKey;
+        $this->options = $value === null
+            ? Payload::forget($this->options, $key)
+            : Payload::set($this->options, $key, Payload::value($value));
 
         return $this;
     }
 
     /**
-     * @param  non-empty-list<string>  $recipients
+     * Get the request body for the Pushctl notifications API, without the recipients.
+     *
      * @return array{
-     *     recipients: array{user_ids: non-empty-list<string>},
      *     notification: array{title: string|null, body: string|null, image_url: string|null, action_url: string|null},
-     *     data: array<string, mixed>,
-     *     options: array<string, mixed>
+     *     data: array<array-key, mixed>,
+     *     options: array<array-key, mixed>
      * }
      */
-    public function toArray(array $recipients): array
+    public function toArray(): array
     {
         return [
-            'recipients' => ['user_ids' => $recipients],
             'notification' => [
-                'title' => $this->title,
-                'body' => $this->body,
-                'image_url' => $this->imageUrl,
-                'action_url' => $this->actionUrl,
+                'title' => $this->notification['title'] ?? null,
+                'body' => $this->notification['body'] ?? null,
+                'image_url' => $this->notification['image_url'] ?? null,
+                'action_url' => $this->notification['action_url'] ?? null,
             ],
             'data' => $this->data,
             'options' => $this->options,
         ];
-    }
-
-    private function option(NotificationOption $key, mixed $value): self
-    {
-        $this->options[$key->value] = $value;
-
-        return $this;
     }
 }

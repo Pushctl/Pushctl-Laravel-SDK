@@ -10,25 +10,42 @@
     <a href="https://packagist.org/packages/pushctl/pushctl-laravel"><img src="https://img.shields.io/packagist/dt/pushctl/pushctl-laravel.svg?style=flat-square" alt="Total Downloads"></a>
 </p>
 
-Push notifications for developers
+Push notifications for Laravel, powered by [Pushctl](https://pushctl.com). Send rich Android and iOS notifications, buttons and replies, Live Updates, and silent data updates through Laravel's notification system.
+
+```php
+use Pushctl\PushctlLaravel\Messages\Button;
+use Pushctl\PushctlLaravel\Messages\PushctlMessage;
+
+public function via(object $notifiable): array
+{
+    return ['pushctl'];
+}
+
+public function toPushctl(object $notifiable): PushctlMessage
+{
+    return PushctlMessage::create('Order ready', 'Your order is ready for pickup.')
+        ->actionUrl("myapp://orders/{$this->order->id}")
+        ->with('order_id', $this->order->id)
+        ->highPriority()
+        ->button(Button::open('view', 'View order'));
+}
+```
 
 ## Installation
 
-You can install the package via Composer:
+Install the package via Composer:
 
 ```bash
 composer require pushctl/pushctl-laravel
 ```
 
-You may publish all of the package's resources at once:
+Add an application token with **Server send** access to your `.env` file:
 
-```bash
-php artisan vendor:publish --tag="pushctl"
+```dotenv
+PUSHCTL_TOKEN=your-application-token
 ```
 
-Or, you may publish each resource individually:
-
-### Publishing the Configuration File
+Optionally, publish the configuration file:
 
 ```bash
 php artisan vendor:publish --tag="pushctl-config"
@@ -36,132 +53,67 @@ php artisan vendor:publish --tag="pushctl-config"
 
 ## Usage
 
-Configure the Pushctl API URL and an application token with the
-`notifications:send` ability:
-
-```dotenv
-PUSHCTL_TOKEN=your-application-token
-```
-
-Add the Pushctl channel to a Laravel notification and return a fluent message
-from `toPushctl`:
-
-```php
-use Pushctl\PushctlLaravel\Channels\PushctlChannel;
-use Pushctl\PushctlLaravel\Messages\NotificationPriority;
-use Pushctl\PushctlLaravel\Messages\PushctlMessage;
-use Illuminate\Notifications\Notification;
-
-final class OrderReady extends Notification
-{
-    public function __construct(private readonly Order $order) {}
-
-    public function via(object $notifiable): array
-    {
-        return [PushctlChannel::class];
-    }
-
-    public function toPushctl(object $notifiable): PushctlMessage
-    {
-        return PushctlMessage::create('Order ready', 'Your order is ready for collection.')
-            ->actionUrl("myapp://orders/{$this->order->id}")
-            ->with('order_id', $this->order->id)
-            ->ttl(3600)
-            ->priority(NotificationPriority::High)
-            ->collapseId("order-{$this->order->id}");
-    }
-}
-```
-
-Route a notifiable model to its external Pushctl user ID. An array may be
-returned when one notification should target multiple external users.
+Return the external user ID your mobile app registered with from your notifiable model:
 
 ```php
 use Illuminate\Notifications\Notification;
 
-public function routeNotificationForPushctl(Notification $notification): string|array
+public function routeNotificationForPushctl(Notification $notification): string|int|array
 {
-    return $this->pushctl_user_id;
+    return $this->id;
 }
 ```
 
-Pushctl supports visible and data-only messages. The builder also provides
-`imageUrl`, `data`, `sound`, `badge`, `androidChannelId`, `iosCategory`, `ios`,
-`android`, and `idempotencyKey` methods.
-
-Send a tracked notification from application code with the Pushctl client:
+Then send notifications as usual:
 
 ```php
-use Pushctl\PushctlLaravel\Pushctl;
-
-app(Pushctl::class)->send(
-    PushctlMessage::create('Hello')->with('context', 'welcome'),
-    ['external-user-1', 'external-user-2'],
-);
+$user->notify(new OrderReady($order));
 ```
 
-### Platform options and buttons
+Or send a message directly:
 
-Use `androidOptions` and `iosOptions` for settings that apply to a specific platform. The same message builder works in `toPushctl` and with the Pushctl client.
+```php
+use Pushctl\PushctlLaravel\Facades\Pushctl;
+
+Pushctl::send(PushctlMessage::create('Welcome!'), ['user-1', 'user-2']);
+```
+
+### Building messages
 
 ```php
 use Pushctl\PushctlLaravel\Messages\AndroidOptions;
-use Pushctl\PushctlLaravel\Messages\IosAlert;
-use Pushctl\PushctlLaravel\Messages\IosInterruptionLevel;
 use Pushctl\PushctlLaravel\Messages\IosOptions;
-use Pushctl\PushctlLaravel\Messages\NotificationButton;
-use Pushctl\PushctlLaravel\Messages\NotificationButtonBehavior;
-use Pushctl\PushctlLaravel\Messages\NotificationPlatform;
-use Pushctl\PushctlLaravel\Messages\PushctlMessage;
 
-$message = PushctlMessage::create('Order ready', 'Your order is ready for collection.')
-    ->actionUrl('myapp://orders/8392')
-    ->localization(title: ['en' => 'Order ready', 'nl' => 'Bestelling klaar'], defaultLocale: 'en')
-    ->androidOptions(new AndroidOptions(channelId: 'orders', tag: 'order-8392'))
-    ->iosOptions(new IosOptions(
-        alert: new IosAlert(subtitle: 'Collect at the front desk'),
-        category: 'ORDER_READY',
-        threadId: 'order-8392',
-        interruptionLevel: IosInterruptionLevel::Active,
-    ))
-    ->buttons(new NotificationButton('view_order', 'View order', url: 'myapp://orders/8392', behavior: NotificationButtonBehavior::Open));
+PushctlMessage::create('Order ready', 'Pick up at counter 2.')
+    ->subtitle('Order #8392')
+    ->translate('nl', 'Bestelling klaar', 'Haal je bestelling op bij balie 2.')
+    ->group('orders')
+    ->idempotencyKey("order-ready:{$order->id}")
+    ->button(Button::reply('reply', 'Reply', placeholder: 'Write a message'))
+    ->android(fn (AndroidOptions $android) => $android->channel('orders')->bigText($order->instructions))
+    ->ios(fn (IosOptions $ios) => $ios->timeSensitive());
 ```
 
-- Android options cover app resources and localization, notification channels, replacement, visibility, groups, sounds, vibration, lights, styles, and progress. The receiving app controls native features that depend on local resources and settings.
-- For a receiving app with the opt-in Android adapter, use `AndroidNotificationStyle::Metric` as `style['type']` with `metrics` for Android 17 metrics, or use `AndroidNotificationStyle::Progress` with `points` and `segments` for Android 16 progress templates. Include title and body content for older receivers.
-- iOS options cover the APNs alert, badge, sound, category, thread, interruption level, relevance score, Focus filter, and attachments. Use `IosAttachment` to configure optional thumbnail visibility, timing, and clipping. Use `IosCriticalSound` when the receiving app supports Critical Alerts. A badge of `0` clears the badge.
-- `buttons` applies the same button definitions to both platforms. Set `buttons` on `AndroidOptions` or `IosOptions` to override that list for one platform. The receiving app handles the action ID. Set `input` to a `ButtonInput` for inline replies and use `NotificationButtonBehavior::Background` for native background actions. iOS action categories and rich media require the corresponding receiving SDK setup.
-- For Android buttons, use `android: new AndroidButtonOptions(semanticAction: AndroidSemanticAction::Reply, allowGeneratedReplies: false)` to customize the action. Use `new ButtonInput(choices: ['On my way', 'Running late'], allowFreeFormInput: false)` to offer preset replies only. Apps with the optional Android 17 native styles adapter can also use the `AndroidActionEmphasisHint` and `AndroidActionStyleHint` enums.
-- Use `platforms(NotificationPlatform::Ios)` or `platforms(NotificationPlatform::Android)` to restrict a send. Use `background()` for data updates intended for a receiving app with background handling configured.
-
-Use `fcm` for FCM HTTP v1 message fields and `apns` for a native APNs body and headers. Fields such as FCM notification delegation apply only when FCM handles presentation. The existing `android` and `ios` methods still use the original platform override format.
-
-Import the option enums from `Pushctl\PushctlLaravel\Messages`. Use `FcmPriority` and `FcmNotificationProxy` for native Firebase values and `ApnsPushType` and `ApnsPriority` for Apple headers. The SDK serializes each case to its provider value.
+### Live Updates
 
 ```php
-use Pushctl\PushctlLaravel\Messages\ApnsPriority;
-use Pushctl\PushctlLaravel\Messages\NotificationPlatform;
-use Pushctl\PushctlLaravel\Messages\PushctlMessage;
-
-$message = PushctlMessage::create()
-    ->platforms(NotificationPlatform::Ios)
-    ->apns(headers: ['apns-priority' => ApnsPriority::Normal], payload: ['aps' => ['badge' => 0]]);
+PushctlMessage::create('Delivery started', 'Your courier is on the way.')
+    ->onlyAndroid()
+    ->startLiveUpdate("delivery-{$order->id}", shortText: '15 min')
+    ->progress(10);
 ```
 
-To route a tracked iOS send through Firebase, select `IosTransport::Fcm` and put the optional Apple-specific Firebase fields in `fcm.apns`. Configure Firebase for the iOS app in Pushctl and register the receiving installation with the native iOS SDK first. Pushctl uses APNs by default.
+Continue with `updateLiveUpdate()` and finish with `endLiveUpdate()` using the same key.
+
+### Silent updates
 
 ```php
-use Pushctl\PushctlLaravel\Messages\IosTransport;
-
-$message = PushctlMessage::create('Order ready')
-    ->platforms(NotificationPlatform::Ios)
-    ->iosTransport(IosTransport::Fcm)
-    ->fcm(['apns' => ['fcm_options' => ['analytics_label' => 'ios_orders']]]);
+PushctlMessage::silent(['type' => 'refresh_orders']);
 ```
 
-### Firebase topic subscriptions
+## Documentation
 
-Manage topic membership for an active Android or Firebase-enabled iOS installation with its Pushctl installation ID and a server token with `notifications:send`. Use `subscribeToFcmTopic` to create a subscription and `unsubscribeFromFcmTopic` to remove it. Use `getFcmTopicSubscription` for one membership and `listFcmTopicSubscriptions` for a page. Pass the returned `data.next_page_token` as `pageToken` for the next page. To ensure a subscription exists when retrying, use `updateFcmTopicSubscription($installationId, $topic, allowMissing: true)`. The Firebase service account needs permissions for the matching [FCM topic subscription operation](https://firebase.google.com/docs/reference/fcm/fcmtopics/rest/v1/projects.registrations.topicSubscriptions).
+Read the full documentation at [docs.pushctl.com](https://docs.pushctl.com/sdks/laravel/quickstart). Upgrading from 0.3? See the [upgrade guide](UPGRADE.md).
 
 ## Changelog
 

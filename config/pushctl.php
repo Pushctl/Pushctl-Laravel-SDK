@@ -10,6 +10,6 @@ return [
 
     'token' => Env::get('PUSHCTL_TOKEN'),
 
-    'timeout' => (int) Env::get('PUSHCTL_TIMEOUT', 10),
+    'timeout' => filter_var(Env::get('PUSHCTL_TIMEOUT', 10), FILTER_VALIDATE_INT, ['options' => ['default' => 10]]),
 
 ];

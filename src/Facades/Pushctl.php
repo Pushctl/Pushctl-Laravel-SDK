@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Facade;
 use Pushctl\PushctlLaravel\Messages\PushctlMessage;
 
 /**
- * @method static Response send(PushctlMessage $message, string|array<mixed> $recipients)
+ * @method static Response send(PushctlMessage $message, string|int|\Stringable|iterable<string|int|\Stringable> $recipients)
  * @method static Response listFcmTopicSubscriptions(string $installationId, ?int $pageSize = null, ?string $pageToken = null)
  * @method static Response getFcmTopicSubscription(string $installationId, string $topic)
  * @method static Response subscribeToFcmTopic(string $installationId, string $topic)
